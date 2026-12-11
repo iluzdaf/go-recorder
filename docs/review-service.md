@@ -24,6 +24,10 @@
   - A missing SGF rank is estimated from the moves with KataGo's human-style model (`goreport/strength.py`).
     - Shown in the report as "played like about 14k to 11k", or "20k or weaker".
     - One game is a small sample, so the estimate is a range.
+- Speed (145-move game, both sides, no written notes, Mac Studio M2 Max): about 7.5 min, down from 20.5 min.
+  - Both sides share one KataGo search; each side only adds a policy-only pass at its own rank.
+  - Group safety stops playing out a spot once its answer is clear (`safety.decided`), and runs both sides at once.
+  - Playout moves use a second engine with the human model as its main model: one network evaluation per move.
 - Written notes still use the Claude Code CLI; an LLM harness with Ollama is planned.
 
 ## Local Development

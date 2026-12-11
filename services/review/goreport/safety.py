@@ -30,6 +30,7 @@ from __future__ import annotations
 import json
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -38,11 +39,13 @@ from .board import COLS, gtp_to_rc, replay
 from .coach import chains
 from .playouts import Position, ask, evaluate, gtp_to_idx, play_out
 
-SAFETY_SCHEMA_VERSION = 3
+SAFETY_SCHEMA_VERSION = 4
 OWN_VISITS = 40          # ownership pass
 EVAL_VISITS = 40         # scoring the end of each playout
 LINE_VISITS = 200        # the attack line and the safe line
-PLAYOUTS = 16            # per position (after your move, after the safe move)
+ROUND = 8                # playouts per position (after your move, after the safe move) in each round
+MAX_PLAYOUTS = 48        # per position: a spot stops early once its answer is clear (see decided)
+Z = 1.0                  # how sure "clear" is, in standard errors
 DEPTH = 30               # moves per playout
 MAX_SCREENED = 14        # positions per game that get playouts
 MIN_STONES = 3           # smaller groups are left out
@@ -371,8 +374,31 @@ def attack_point(results: list[dict[str, Any]], stones: list[str], color: str, s
     return firsts.most_common(1)[0][0] if firsts else None
 
 
+def decided(kind: str, dies_after_move: float, dies_after_safe: float, n: int) -> bool:
+    """Whether a spot's playouts already answer its question, so it needs no more.
+
+    The question is whether the death rates clear the bar the moment needs: for a weak group, the group must die at
+    least MIN_EXTRA_DEATHS more often after your move than after the safe move (the other way round for a missed
+    attack); for an overcautious move, the group must die at most CAUTIOUS_SAFE after the move elsewhere. A spot is
+    decided once its rate sits more than Z standard errors from that bar, or at MAX_PLAYOUTS. The standard error uses
+    (deaths + 0.5) / (n + 1), so a spot where nothing ever dies isn't taken as certain after a handful of playouts.
+    """
+    if n >= MAX_PLAYOUTS:
+        return True
+    sm = lambda p: (p * n + 0.5) / (n + 1)  # noqa: E731
+    var = lambda p: sm(p) * (1 - sm(p)) / n  # noqa: E731
+    if kind == "overcautious":
+        stat, bar, se = dies_after_safe, CAUTIOUS_SAFE, var(dies_after_safe) ** 0.5
+    else:
+        stat = dies_after_safe - dies_after_move if kind == "missed_attack" else dies_after_move - dies_after_safe
+        bar, se = MIN_EXTRA_DEATHS, (var(dies_after_move) + var(dies_after_safe)) ** 0.5
+    return abs(stat - bar) > Z * se
+
+
 def run_safety_game(engine, game: dict[str, Any], rows: list[dict[str, Any]], analysis: dict[str, Any],
-                    rules_default: str, log=print) -> dict[str, Any]:
+                    rules_default: str, log=print, playout_engine=None) -> dict[str, Any]:
+    """playout_engine, if given, runs the human-style playout moves (the human model loaded as its main model, so each
+    move costs one network evaluation instead of two); engine does everything else."""
     size, me = game["board_size"], game["me"]["color"]
     opp = "W" if me == "B" else "B"
     rules = (game.get("rules") or "").lower()
@@ -391,43 +417,35 @@ def run_safety_game(engine, game: dict[str, Any], rows: list[dict[str, Any]], an
     log(f"    screen: {len(cands)} spots at {len({c['move_number'] for c in cands})} moves ({time.time() - t0:.0f}s)")
     moves = [[m["color"], m["gtp"]] for m in game["moves"]]
 
-    # playouts: after your move, and after the better move, for each candidate
-    starts, slots = [], []
-    for c in cands:
-        m = c["move_number"]
-        slots.append((c, len(starts)))
-        starts += [Position(game, moves[:m], rules)] * PLAYOUTS
-        starts += [Position(game, moves[:m - 1] + [[me, c["safe_move"]]], rules)] * PLAYOUTS
-    results = play_out(engine, starts, rank, DEPTH, eval_visits=EVAL_VISITS) if starts else []
-    runs = {id(c): (results[k:k + PLAYOUTS], results[k + PLAYOUTS:k + 2 * PLAYOUTS]) for c, k in slots}
-    log(f"    playouts: {len(starts)} at {rank} ({time.time() - t0:.0f}s)")
+    # playouts: after your move, and after the better move, for each candidate, in rounds of ROUND a side; a spot
+    # leaves once its answer is clear (decided), so clear spots cost one round and only close calls go to the cap
+    runs: dict[int, tuple[list, list]] = {id(c): ([], []) for c in cands}
 
     def rates(c):
         pr, sr = runs[id(c)]
         f = lambda rs: sum(_dies(r["ownership"], c["stones"], size, c["owner"]) for r in rs) / len(rs)  # noqa: E731
         return f(pr), f(sr)
 
-    # 16 playouts a side is noisy: play the close calls out twice more before deciding
-    close = []
-    for c, _ in slots:
-        dp, ds = rates(c)
-        extra = abs(dp - ds)
-        if c["kind"] != "overcautious" and extra >= 0.1 and extra * 2.0 * len(c["stones"]) >= 1.0:
-            close.append(c)
-    if close:
-        more = []
-        for c in close:
+    live, seed, total = list(cands), 7, 0
+    while live:
+        starts = []
+        for c in live:
             m = c["move_number"]
-            more += [Position(game, moves[:m], rules)] * (2 * PLAYOUTS)
-            more += [Position(game, moves[:m - 1] + [[me, c["safe_move"]]], rules)] * (2 * PLAYOUTS)
-        res2 = play_out(engine, more, rank, DEPTH, seed=11, eval_visits=EVAL_VISITS)
-        for j, c in enumerate(close):
-            k = j * 4 * PLAYOUTS
-            pr, sr = runs[id(c)]
-            runs[id(c)] = (pr + res2[k:k + 2 * PLAYOUTS], sr + res2[k + 2 * PLAYOUTS:k + 4 * PLAYOUTS])
-        log(f"    close calls: {len(close)} played out {3 * PLAYOUTS} times a side ({time.time() - t0:.0f}s)")
+            starts += [Position(game, moves[:m], rules)] * ROUND
+            starts += [Position(game, moves[:m - 1] + [[me, c["safe_move"]]], rules)] * ROUND
+        res = play_out(playout_engine or engine, starts, rank, DEPTH, seed=seed, eval_visits=EVAL_VISITS,
+                       eval_engine=engine)
+        total += len(starts)
+        seed += 1
+        for j, c in enumerate(live):
+            k = j * 2 * ROUND
+            runs[id(c)][0].extend(res[k:k + ROUND])
+            runs[id(c)][1].extend(res[k + ROUND:k + 2 * ROUND])
+        live = [c for c in live if not decided(c["kind"], *rates(c), len(runs[id(c)][0]))]
+    log(f"    playouts: {total} at {rank}, {sum(len(r[0]) > ROUND for r in runs.values())} spots needed more than "
+        f"{ROUND} a side ({time.time() - t0:.0f}s)")
     scored = []
-    for c, _ in slots:
+    for c in cands:
         played_res, safe_res = runs[id(c)]
         owner = c["owner"]
         dp, ds = rates(c)
@@ -488,7 +506,8 @@ def run_safety_game(engine, game: dict[str, Any], rows: list[dict[str, Any]], an
             c["attack_line"], c["dies_even_with_best_defence"] = [], False
     log(f"    {len(best)} group-safety moments ({time.time() - t0:.0f}s)")
     return {"schema_version": SAFETY_SCHEMA_VERSION, "game_id": game["game_id"], "rank_profile": rank,
-            "settings": {"playouts": PLAYOUTS, "depth": DEPTH, "eval_visits": EVAL_VISITS},
+            "settings": {"round": ROUND, "max_playouts": MAX_PLAYOUTS, "z": Z, "depth": DEPTH,
+                         "eval_visits": EVAL_VISITS},
             "screened": scored, "moments": best}
 
 
@@ -515,15 +534,28 @@ def run_safety(cfg, root: Path, games: list[dict[str, Any]], force: bool = False
         r = json.loads(line)
         rows_all.setdefault(r["game_id"], []).append(r)
     log(f"Group safety for {len(todo)} game(s)")
-    engine = Engine(k["binary"], Path(k["config"]), Path(k["model"]), k["visits"], human)
+    # one engine for searches and scoring, one with the human model as its main model for the playout moves; the
+    # games run side by side (e.g. both players of a shared game) so their requests share the GPU's batches
+    engine = Engine(k["binary"], Path(k["config"]), Path(k["model"]), k["visits"], threads=128, search_threads=1)
+    playout_engine = Engine(k["binary"], Path(k["config"]), human, 1, threads=128, search_threads=1)
+
+    def one(g):
+        lines = []
+        analysis = json.loads((data / "analysis" / f"{g['game_id']}.json").read_text())
+        res = run_safety_game(engine, g, rows_all.get(g["game_id"], []), analysis, k["rules"], lines.append,
+                              playout_engine)
+        write_json(out / f"{g['game_id']}.json", res)
+        return lines
+
     try:
-        for g in todo:
-            log(f"  {g['source']['filename']}")
-            analysis = json.loads((data / "analysis" / f"{g['game_id']}.json").read_text())
-            res = run_safety_game(engine, g, rows_all.get(g["game_id"], []), analysis, k["rules"], log)
-            write_json(out / f"{g['game_id']}.json", res)
+        with ThreadPoolExecutor(max_workers=max(1, len(todo))) as pool:
+            for g, lines in zip(todo, pool.map(one, todo)):
+                log(f"  {g['source']['filename']} ({g['me']['color']})")
+                for line in lines:
+                    log(line)
     finally:
         engine.close()
+        playout_engine.close()
 
 
 def load_safety(data: Path, game_id: str) -> dict[str, Any] | None:

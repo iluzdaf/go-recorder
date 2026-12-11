@@ -85,9 +85,12 @@ def evaluate(engine: Engine, positions: list[Position], visits: int = 40) -> lis
 
 
 def play_out(engine: Engine, starts: list[Position], rank: str, depth: int, seed: int = 7,
-             eval_visits: int = 40) -> list[dict[str, Any]]:
+             eval_visits: int = 40, eval_engine: Engine | None = None) -> list[dict[str, Any]]:
     """One human-style playout per start position (repeat a start to play it out several times).
 
+    engine picks the moves: either a normal engine with the human model added (moves from humanPolicy), or one with the
+    human model as its main model (moves from policy, half the network work). eval_engine (default: engine) scores
+    the final positions and must have a normal main model.
     Returns, per playout: the moves added ("line", [colour, gtp] pairs) and KataGo's ownership of the final position.
     """
     rng = random.Random(seed)
@@ -107,6 +110,6 @@ def play_out(engine: Engine, starts: list[Position], rank: str, depth: int, seed
             games[j].moves.append(mv)
             if len(games[j].moves) >= 2 and games[j].moves[-2][1] == "pass" and mv[1] == "pass":
                 done[j] = True
-    finals = evaluate(engine, games, eval_visits)
+    finals = evaluate(eval_engine or engine, games, eval_visits)
     return [{"line": g.moves[len(s.moves):], "ownership": f.get("ownership", [])}
             for s, g, f in zip(starts, games, finals)]

@@ -91,7 +91,7 @@ def cmd_ingest(cfg) -> None:
     write_json(data_dir(cfg) / "ingest_skipped.json", [{"filename": n, "reason": w} for n, w in skipped])
 
 
-def cmd_analyze(cfg, force: bool = False, only: str | None = None) -> None:
+def cmd_analyze(cfg, force: bool = False, only: str | None = None, ids: list[str] | None = None) -> None:
     from .analyze import analyze_games
     from .katago import Engine, katago_version
 
@@ -103,7 +103,8 @@ def cmd_analyze(cfg, force: bool = False, only: str | None = None) -> None:
         human = None
     games = [g for g in load_games(cfg)
              if (force or not (out / f"{g['game_id']}.json").exists())
-             and (not only or only in g["source"]["filename"] or only == g["game_id"])]
+             and (not only or only in g["source"]["filename"] or only == g["game_id"])
+             and (ids is None or g["game_id"] in ids)]
     if not games:
         print("Nothing to analyse.")
         return

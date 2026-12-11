@@ -249,8 +249,8 @@ def _katago(cfg: dict, *keys: str) -> dict:
 
 def _run_analyze(ctx: Ctx, games: list[dict]) -> None:
     from .cli import cmd_analyze
-    for g in games:   # one engine start per game keeps cmd_analyze unchanged; analysis dominates the time anyway
-        cmd_analyze(ctx.cfg, force=True, only=g["game_id"])
+    # all at once: one engine start, and both sides of a shared game share one search (analyze_games)
+    cmd_analyze(ctx.cfg, force=True, ids=[g["game_id"] for g in games])
 
 
 def _run_derive(ctx: Ctx, games: list[dict]) -> None:
