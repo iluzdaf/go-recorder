@@ -180,6 +180,13 @@
 - The Next.js app reaches the service through a server-side proxy route (added with the draft-from-image frontend).
 - See `docs/detection-service.md` for the full contract, auth, detection approach, and deploy.
 
+## Game Review Service
+
+- `services/review/`
+  - Python package `goreport`: KataGo-based game review pipeline.
+  - Separate backend boundary like the detection service; not wired into the app yet.
+  - See `docs/review-service.md`.
+
 ## Copy And Changelog
 
 - `lib/messages/en.json`

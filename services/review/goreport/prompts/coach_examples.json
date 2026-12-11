@@ -1,0 +1,34 @@
+[
+ {
+  "lesson": "Look for the cut before taking small captures",
+  "text": "You were comfortably ahead. L7 chases two black stones in a ladder. It works, but it's small. The big move was 1 at J16: it cuts H16 off and puts it in atari, so Black has to save it with 2 at H17, and 3 at L14 starts chasing the stones you cut off. After L7, the shaded edge on the second board slips away to Black. Before a small capture, look for a cut."
+ },
+ {
+  "lesson": "Take the key point against a weak group",
+  "text": "Both black groups along the bottom were dying. 1 at J1, right under them, keeps it that way. O2 makes an empty triangle and leaves that point open, so Black jumps in with 1 at K1 (second board) and both groups live. This is hard to see, so treat it as reading practice rather than a bad habit."
+ },
+ {
+  "lesson": "Before saving a stone, check your other groups",
+  "text": "White's H14 put your H13 in atari, and saving it with H12 feels natural. But 1 at G14 is stronger: it puts H14 in atari, and that stone is caught in a ladder. White can take H13 with 2 at H12, but 3 at F15 keeps your top group alive. After H12, White plays G14 (second board) and your top group dies. When you're put in atari, look for a counter-atari first."
+ },
+ {
+  "lesson": "When ahead, close the gaps before small captures",
+  "text": "You were ahead. H1 captures one stone on the edge, which is worth very little. The big point was 1 at B8 on the left side. After H1, White comes in with 1 at C10, Black 2 at C11, White 3 at B8 (second board), and the shaded left side changes hands. When you're ahead, close the gaps before you take small captures."
+ },
+ {
+  "lesson": "Read a ladder to the end before the atari",
+  "text": "Your group along the top was weak. C12 puts D12 in atari, but D12 just runs away, because Black's E13 breaks the ladder. 1 at B14 was the move: it connects to your B15 and splits Black's stones. Black took B14 instead (second board), and your top group died. Read a ladder all the way before you play the atari."
+ },
+ {
+  "lesson": "Let a small stone go and play the big area",
+  "text": "Black put your C12 in atari. B12 saves it, but makes empty triangles and doesn't change much. The better idea is to let C12 go and play 1 at L3, in the biggest open area on the lower side. The exact point matters less than the direction: when a stone is cheap, give it up and play big."
+ },
+ {
+  "lesson": "Capture the cutting stone when it's in a ladder",
+  "text": "Black's F18 was cutting your stones apart. 1 at E18 puts it in atari, and it's caught in a ladder. Black can take two of your stones with 2 at H18 and 4 at J18, but 3 at F19 captures the cutter and keeps F16 and F17 safe. H18 just protects one stone, and after Black's F15 (second board) F16 and F17 die. Capture the cutting stone when you can."
+ },
+ {
+  "lesson": "Go back to the weak enemy group",
+  "text": "This is the same weak black group along the bottom from the mistake above. 1 at N3 cuts and puts M3 in atari, and the black group stays in trouble. R15 connects two stones that were never in danger. If Black gets N3 first (second board), the group lives. Keep attacking a weak group until it's settled."
+ }
+]
