@@ -14,6 +14,7 @@ from .board import position_hashes
 
 GAME_SCHEMA_VERSION = 1
 COLS = "ABCDEFGHJKLMNOPQRST"
+MIN_MOVES_SHARED = 30   # shared games shorter than this are not reviewed
 
 
 def to_gtp(rc: tuple[int, int] | None, size: int) -> str:
@@ -174,3 +175,18 @@ def load_game(path: Path, aliases: list[str], default_rank: str | None) -> dict[
         "final_position": hashes[-1],
         "comments": comments,
     }
+
+
+def load_side(path: Path, color: str) -> dict[str, Any]:
+    """The game reviewed from one player's side, for shared games where nobody is "me".
+
+    The record's game_id gets the side as a suffix ("<id>-b"), so both sides' reviews can sit side by side; the
+    shared game itself stays under base_game_id. The rank comes from the SGF; when it is missing it stays None
+    for strength.estimate to fill in.
+    """
+    g = load_game(path, [], None)
+    p = g["players"][color]
+    g["base_game_id"] = g["game_id"]
+    g["game_id"] = f"{g['game_id']}-{color.lower()}"
+    g["me"] = {"color": color, "name": p["name"], "rank": p["rank"], "rank_source": "sgf" if p["rank"] else None}
+    return g

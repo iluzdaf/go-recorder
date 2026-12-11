@@ -338,6 +338,15 @@ def corner_side_center(game: dict[str, Any], r: dict[str, Any]) -> dict[str, Any
     return None
 
 
+def rank_text(me: dict[str, Any]) -> str:
+    """The rank in the report header, saying where it came from when it wasn't in the SGF."""
+    if me.get("rank_source") == "estimated" and me.get("rank_label"):
+        return f"played like {me['rank_label']}"
+    if me.get("rank_source") == "assumed":
+        return f"{me['rank']}, rank not recorded, assumed"
+    return str(me["rank"])
+
+
 def proverb_lead(c: dict[str, Any] | None) -> str:
     """The corner-side-center lines above an opening explanation: the break in plain words when the better move
     kept the order, then where both moves were."""
@@ -466,7 +475,7 @@ def build_game_page(cfg, game: dict[str, Any], rows: list[dict[str, Any]], all_r
         a(f"<div class='sub'>Game report for <b>{_e(me['name'])}</b></div>")
     a(f"<h1>{_e(game['date'])} vs {_e(opp_name)}</h1>")
     a(f"<div class='sub'>{size}x{size}{' · handicap ' + str(game['handicap']) if game['handicap'] else ''} · komi {_e(game['komi'])} · "
-      f"you were {'Black' if me['color'] == 'B' else 'White'} ({_e(me['rank'])}{', rank not recorded, assumed' if me.get('rank_source') == 'assumed' else ''}) · {len(rows)} moves · {res_txt}</div>")
+      f"you were {'Black' if me['color'] == 'B' else 'White'} ({_e(rank_text(me))}) · {len(rows)} moves · {res_txt}</div>")
 
     # At a glance: accuracy and move labels in two tables
     a(f"<h2>At a glance</h2><div class='glance'>")
@@ -661,7 +670,8 @@ def slug(name: str | None) -> str:
 
 def page_name(game: dict[str, Any], perspective: str | None = None) -> str:
     opp = game["players"]["W" if game["me"]["color"] == "B" else "B"]["name"]
-    return f"{game['date']}-{slug(opp)}-{game['game_id']}{'-for-' + slug(perspective) if perspective else ''}.html"
+    date = f"{game['date']}-" if game.get("date") else ""
+    return f"{date}{slug(opp)}-{game['game_id']}{'-for-' + slug(perspective) if perspective else ''}.html"
 
 
 def pages_dir(root: Path, perspective: str | None = None) -> Path:
