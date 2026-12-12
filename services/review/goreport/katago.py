@@ -42,6 +42,7 @@ class Engine:
         self._responses: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self._errors: dict[str, str] = {}
         self._lock = threading.Condition()
+        self._write = threading.Lock()   # several games can share one engine from different threads
         self._reader = threading.Thread(target=self._read, daemon=True)
         self._reader.start()
 
@@ -64,8 +65,10 @@ class Engine:
 
     def submit(self, request: dict[str, Any]) -> None:
         assert self.proc.stdin
-        self.proc.stdin.write(json.dumps(request) + "\n")
-        self.proc.stdin.flush()
+        line = json.dumps(request) + "\n"
+        with self._write:
+            self.proc.stdin.write(line)
+            self.proc.stdin.flush()
 
     def wait(self, qid: str, expected: int) -> list[dict[str, Any]]:
         with self._lock:
