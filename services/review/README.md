@@ -7,9 +7,9 @@
 
 ## Local Development
 
-- `python3.12 -m venv .venv`
-- `.venv/bin/python -m pip install -r requirements-dev.txt`
-- `.venv/bin/python -m pytest`
+- Python and the packages are managed with [uv](https://docs.astral.sh/uv/): `pyproject.toml` and `uv.lock`.
+- `uv sync` (uv installs Python 3.12 itself; a system or conda Python is never used)
+- `uv run pytest`
 - Running the pipeline needs KataGo, its networks and a `config.toml` (copy `config.example.toml`).
 
 ## Licences

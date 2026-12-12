@@ -44,9 +44,10 @@
 ## Local Development
 
 - Run from `services/review/`.
-- `python3.12 -m venv .venv`
-- `.venv/bin/python -m pip install -r requirements-dev.txt`
-- `.venv/bin/python -m pytest`
+- Managed with uv: `pyproject.toml` lists the packages, `uv.lock` pins them, `.python-version` pins Python 3.12.
+- `uv sync` installs Python 3.12 and the packages into `.venv`; uv uses only its own Python, never a system or conda one.
+- `uv run pytest`
+- `uv run python -m goreport review <file.sgf>` runs a review.
   - Pure-Python tests; no KataGo needed.
 
 ## CI
