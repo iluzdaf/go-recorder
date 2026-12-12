@@ -81,23 +81,6 @@ def test_fact_items_carry_only_the_checked_facts():
     assert "Move 30 (middlegame).\nChecked facts" in p and "Lesson: Look first" in p
 
 
-def test_report_card_uses_picks_only_for_other():
-    from goreport.report_why import costly_moves
-    rows = [{"game_id": "g", "move_number": m, "is_me": True, "point_loss": 3.0} for m in (1, 2, 3)]
-    pats = [{"game_id": "g", "move_number": 1, "signals": ["smaller_area"], "best_signals": []},
-            {"game_id": "g", "move_number": 2, "signals": ["hane"], "best_signals": []},
-            {"game_id": "g", "move_number": 3, "signals": [], "best_signals": []}]
-    picks = {("g", 1): "shape", ("g", 2): "fights"}
-    costly = costly_moves(rows, pats, lambda rs: rs, picks)
-    got = {m["move_number"]: (m["reason"], m["likely"]) for m in costly}
-    assert got == {1: ("small", False), 2: ("reading", True), 3: ("other", False)}   # a checked reason is never replaced
-    from goreport.report_why import build_why_section
-    assert {m["move_number"]: (m["miss"], m["how"]) for m in costly} == {
-        1: ("bigger", "small"), 2: ("unclear", "unclear"), 3: ("unclear", "unclear")}
-    html = build_why_section(costly)
-    assert "What you missed" in html and "How your move fell short" in html and "Unclear" in html
-
-
 def test_unclear_is_an_answer_but_never_a_theme(tmp_path):
     from goreport.themes import UNCLEAR, load_picks
     assert UNCLEAR in LLM_CHOICES and UNCLEAR not in THEMES
@@ -107,39 +90,7 @@ def test_unclear_is_an_answer_but_never_a_theme(tmp_path):
     assert load_picks(tmp_path) == {("g", 9): "shape"}
 
 
-def test_two_tables_cover_the_same_points():
-    from goreport.report_why import LIKELY_SUB, _shares, build_why_section, costly_moves, miss_subs
-    rows = [{"game_id": "g", "move_number": m, "is_me": True, "point_loss": float(m + 1)} for m in (1, 2, 3, 4, 5)]
-    pats = [{"game_id": "g", "move_number": 1, "signals": ["smaller_area"], "best_signals": ["best:cut"]},
-            {"game_id": "g", "move_number": 2, "signals": ["smaller_area"], "best_signals": ["best:connection", "best:cut"]},
-            {"game_id": "g", "move_number": 3, "signals": [], "best_signals": ["best:connection"]},
-            {"game_id": "g", "move_number": 4, "signals": ["hane"], "best_signals": []},
-            {"game_id": "g", "move_number": 5, "signals": ["smaller_area"], "best_signals": []}]
-    costly = costly_moves(rows, pats, lambda rs: rs, {("g", 4): "cutting"}, {("g", 2), ("g", 5)})
-    assert [(m["miss"], m["miss_sub"], m["how"]) for m in costly] == [
-        ("cut", "a cut", "small"), ("cut", "a cut", "wait"),          # small and could wait counts as could wait
-        ("cut", "a connection", "spot"), ("cut", LIKELY_SUB, "spot"), ("bigger", "", "wait")]
-    assert miss_subs(costly, "cut") == [("a cut", 5.0), ("a connection", 4.0), (LIKELY_SUB, 5.0)]
-    assert miss_subs(costly, "bigger") == []
-    tot = sum(m["point_loss"] for m in costly)
-    assert sum(v for _, v in _shares(costly, "miss", ())) == sum(v for _, v in _shares(costly, "how", ())) == tot
-    html = build_why_section(costly)
-    assert "Answered a move that could wait" in html and "Moves" not in html and "Sente and gote" not in html
-
-
 def test_reach_orders_within_reach_first():
-    from goreport.report_why import reach_of
+    from goreport.reasons import reach_of
     rows = [{"rank_relative": "beyond_rank"}, {"rank_relative": None}, {"rank_relative": "missed_findable"}, {}]
     assert [reach_of(r) for r in rows] == [(2, "hard to see at your level"), (1, ""), (0, "within reach"), (1, "")]
-
-
-def test_skipped_corner_is_a_sub_row_of_too_small():
-    from goreport.report_why import CORNER_SUB, build_why_section, costly_moves
-    rows = [{"game_id": "g", "move_number": m, "is_me": True, "point_loss": 4.0} for m in (1, 2, 3)]
-    pats = [{"game_id": "g", "move_number": m, "signals": s, "best_signals": []}
-            for m, s in ((1, []), (2, ["smaller_area"]), (3, []))]
-    costly = costly_moves(rows, pats, lambda rs: rs, {}, {("g", 3)}, {("g", 1), ("g", 3)})
-    assert [(m["how"], m["how_sub"]) for m in costly] == [("small", CORNER_SUB), ("small", ""), ("wait", "")]
-    html = build_why_section(costly)
-    assert CORNER_SUB in html and "other small moves" in html
-    assert CORNER_SUB not in build_why_section(costly_moves(rows, pats, lambda rs: rs, {}, {("g", 3)}))

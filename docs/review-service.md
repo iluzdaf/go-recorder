@@ -24,8 +24,17 @@
   - Each side is its own review (`<game id>-b`, `<game id>-w`).
   - Games under 30 moves are not reviewed.
   - A missing SGF rank is estimated from the moves with KataGo's human-style model (`goreport/strength.py`).
-    - Shown in the report as "played like about 14k to 11k", or "20k or weaker".
+    - Kept as a label for the app, such as "about 14k to 11k", or "20k or weaker".
     - One game is a small sample, so the estimate is a range.
+- The review is written as data files, one per part, in `data/review/<game id>/` (`goreport/review_parts.py`).
+  - `overview.json` after derive: players and ranks, win chance per move, move labels, point loss, accuracy by phase.
+  - `moments.json` after patterns: the turning point and the costliest move of each phase.
+  - `groups.json` after safety, `sente.json` after sente: those moments, each with an intro line.
+  - `summary.json` after summary: "how the game went", the habits to work on, what went well.
+  - Written notes are added to their moments once the notes step has run.
+  - Each moment gives the move, the better line, the line after the move played, and the points to mark or shade; the app replays the game's moves and draws the boards itself.
+  - A part is written as soon as the steps behind it are done, so the review can fill in step by step. About 60 KB a side for a 145-move game.
+  - No HTML is made any more.
 - Speed (145-move game, both sides, no written notes, Mac Studio M2 Max): about 7.5 min, down from 20.5 min.
   - Both sides share one KataGo search; each side only adds a policy-only pass at its own rank.
   - Group safety stops playing out a spot once its answer is clear (`safety.decided`), and runs both sides at once.

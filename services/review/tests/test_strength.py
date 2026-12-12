@@ -46,12 +46,6 @@ def test_load_side_reviews_either_player_without_aliases(tmp_path: Path):
     assert w["me"]["rank"] is None and w["me"]["rank_source"] is None
 
 
-def test_page_name_without_a_date_has_no_none():
-    from goreport.game_report import page_name
-    g = {"date": None, "game_id": "abc-b", "me": {"color": "B"}, "players": {"B": {"name": "Alice"}, "W": {"name": "Bob"}}}
-    assert page_name(g) == "bob-abc-b.html"
-
-
 def test_notes_are_pitched_at_the_players_level():
     from goreport.coach_writer import RULES, level_words, prompt_for
     from goreport.game_summary import RULES as SUMMARY_RULES

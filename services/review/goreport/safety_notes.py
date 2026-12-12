@@ -7,7 +7,6 @@ points marked, and the attack that most often kills it at your level, numbered f
 
 from __future__ import annotations
 
-import html
 import json
 from pathlib import Path
 from typing import Any
@@ -163,49 +162,3 @@ def ensure_group_notes(data: Path, game: dict[str, Any], rows: list[dict[str, An
     return facts_by, notes
 
 
-def _e(s) -> str:
-    return html.escape(str(s if s is not None else ""))
-
-
-def group_card(f: dict[str, Any], n: dict[str, Any] | None, moment: dict[str, Any], game: dict[str, Any]) -> str:
-    from .coach import check_note
-    from .note_cards import _board_at, draw
-
-    board = _board_at(game, f["move_number"])
-    opp = "W" if f["you"] == "B" else "B"
-    opp_name = game["players"][opp]["name"]
-    marks = sorted(set((n or {}).get("extra_marks", [])) | set(moment["cutting_points"]))
-    best_len = n["best_len"] if n else min(3, len(f["best_line"]))
-    punish_len = n["punish_len"] if n else min(3, len(f["punish_line"]))
-    from .coach import group_points
-    halo = sorted(set(moment["stones"]) | set(group_points(f, (n or {}).get("group_stones", []))))
-    shade = {"group": halo}
-    left = draw(board, f["size"], [(m["move"], m["color"]) for m in f["best_line"][:max(1, best_len)]], marks=marks,
-                shade=shade)
-    right = draw(board, f["size"], [(m["move"], m["color"]) for m in f["punish_line"][:punish_len]],
-                 ring=f["your_move"], ring_color=f["you"], marks=marks, shade=shade)
-    H = ["<div class='card'>"]
-    a = H.append
-    better = "safe move" if moment["kind"] in ("weakened", "elsewhere") else "better move"
-    a(f"<div class='note'>You played <b>{_e(f['your_move'])}</b>; the {better} was <b>{_e(f['best_move'])}</b>.</div>")
-    a("<div style='display:flex;gap:14px;flex-wrap:wrap;margin:8px 0'>")
-    how = {"missed_attack": f", {_e(opp_name)}'s best answer", "overcautious": f", {_e(opp_name)}'s best answer"}.get(
-        moment["kind"], f", how {_e(opp_name)} attacks")
-    a(f"<figure style='margin:0'>{left}<figcaption class='note'>{'Safe' if better == 'safe move' else 'Better'}: "
-      f"{_e(f['best_move'])}</figcaption></figure>")
-    a(f"<figure style='margin:0'>{right}<figcaption class='note'>After your {_e(f['your_move'])}"
-      + (how if punish_len else "") + "</figcaption></figure>")
-    if n:
-        missing = check_note(dict(n, extra_marks=marks), f)
-        a(f"<div style='flex:1;min-width:280px;font-size:15px;line-height:1.5'><b>{_e(n['lesson'])}</b><br>{_e(n['text'])}</div></div>")
-        if missing:
-            a(f"<div class='note' style='color:var(--bad)'>Check failed: the text names {_e(', '.join(missing))}, which the boards don't show.</div>")
-    else:
-        a("<div style='flex:1;min-width:280px' class='note'>No written explanation for this one yet. The shaded group "
-          "is the one left weak; blue triangles mark where it can be cut.</div></div>")
-    whose = {"missed_attack": "the weak enemy group", "overcautious": "your group, already safe"}.get(
-        moment["kind"], "the group left weak")
-    a(f"<div class='note'>Red halo: {whose}, and any other group the text talks about. Blue triangles: points the text names, including where the group "
-      "can be cut. Your move is ringed in red.</div>")
-    a("</div>")
-    return "".join(H)
