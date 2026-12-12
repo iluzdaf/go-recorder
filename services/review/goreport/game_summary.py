@@ -113,7 +113,7 @@ def story_boards(game: dict[str, Any], visual: list[dict[str, Any]], opp_name: s
     (its stones marked), so every group the summary names is on a board."""
     import html as _h
 
-    from .report_coach import _board_at, draw
+    from .note_cards import _board_at, draw
 
     if not visual:
         return ""

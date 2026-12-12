@@ -1,4 +1,4 @@
-"""Explanation cards (notes written from checked facts only), used by the game reports and the report card."""
+"""Explanation cards (notes written from checked facts only), used by the game page."""
 
 from __future__ import annotations
 

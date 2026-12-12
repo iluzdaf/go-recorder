@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from goreport.analyze import human_profile, policy_index
-from goreport.board import position_hashes
 from goreport.ingest import load_game, rank_to_number
 from goreport.metrics import classify, phase_of, rank_relative
 
@@ -20,13 +19,6 @@ def test_human_profile_clamps_to_model_range():
     assert rank_to_number("1k") == 0 and rank_to_number("2d") == 2
 
 
-def test_canonical_hash_is_symmetry_invariant():
-    a = position_hashes(9, {"B": [], "W": []}, [{"color": "B", "gtp": "C3"}])
-    b = position_hashes(9, {"B": [], "W": []}, [{"color": "B", "gtp": "G7"}])
-    assert a[1]["exact"] != b[1]["exact"]
-    assert a[1]["canonical"] == b[1]["canonical"]
-
-
 def test_ingest_main_line_and_capture(tmp_path: Path):
     # Black captures the white stone at A1 (sgf 'ai' on 9x9) with B A2 + B B1; a variation is ignored.
     sgf = "(;GM[1]FF[4]SZ[9]PB[Alice]PW[Bob]KM[6.5];B[ah];W[ai];B[bi](;W[ee])(;W[ff]))"
@@ -35,9 +27,10 @@ def test_ingest_main_line_and_capture(tmp_path: Path):
     g = load_game(p, ["alice"], "22k")
     assert g["me"]["color"] == "B" and g["me"]["rank"] == "22k"
     assert [m["gtp"] for m in g["moves"]] == ["A2", "A1", "B1", "E5"]
-    # after B1 captures, the position before W E5 equals "black A2 + B1, white to move": A1 was removed
-    no_white = position_hashes(9, g["setup"], [{"color": "B", "gtp": "A2"}, {"color": "B", "gtp": "B1"}])
-    assert g["moves"][3]["position_before"]["exact"] == no_white[2]["exact"]
+    # after B1 captures, A1 is empty again before White's E5
+    from goreport.board import replay
+    boards = [b.copy() for b, _ in replay(9, g["setup"], g["moves"])]
+    assert boards[3].get(0, 0) is None and boards[3].get(1, 0) == "b"
 
 
 def test_classification_and_phase():

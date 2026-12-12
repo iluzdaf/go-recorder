@@ -92,7 +92,6 @@ def evaluate_game(game: dict[str, Any], analysis: dict[str, Any]) -> list[dict[s
             "player": game["players"][m["color"]]["name"],
             "is_me": m["color"] == me,
             "move": m["gtp"],
-            "position_before": m["position_before"],
             "phase": phase_of(m["move_number"], size, before.get("settled_fraction")),
             "winrate_before": round(wr_b, 4),
             "winrate_after": round(wr_a, 4),
