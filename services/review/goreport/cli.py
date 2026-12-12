@@ -7,7 +7,6 @@
   python -m goreport patterns   # Kifu-Sensei detectors -> data/derived/patterns.jsonl
   python -m goreport safety [id|filename ...] [--force]   # groups you left weak, scored by 20k playouts -> data/safety/
   python -m goreport sente [id|filename ...] [--force]    # answering moves that could wait, ignoring threats, ending in gote -> data/sente/
-  python -m goreport game [id|filename ...] [--latest N] [--all] [--no-notes]   # single-game reports -> reports/games/
   python -m goreport review <file.sgf> [--side B|W]   # a shared game reviewed for both players (or one side),
                         # estimating a player's strength when the SGF has no rank; then the pipeline below
   python -m goreport run [id|filename ...] [--latest N] [--all] [--plan] [--until STEP] [--redo STEP ...] [--force]
@@ -181,31 +180,6 @@ def cmd_derive(cfg) -> None:
     print(f"Derived {len(rows_all)} move rows across {len(game_rows)} games")
 
 
-def cmd_game(cfg, queries: list[str], latest: int | None, every: bool, notes: bool, perspective: str | None = None) -> None:
-    from .game_report import run_game_reports
-
-    games = load_games(cfg)
-    if every:
-        sel = games
-    elif queries:
-        sel = [g for g in games if any(q == g["game_id"] or q.lower() in g["source"]["filename"].lower() for q in queries)]
-    else:
-        pool = games
-        if perspective:   # most recent games with that player
-            pool = [g for g in games if any((g["players"][c]["name"] or "").lower() == perspective.lower() for c in "BW")]
-        sel = pool[-(latest or 1):]
-    if not sel:
-        print("No game matches.")
-        return
-    if notes and not perspective:   # group safety needs KataGo playouts; computed once per game, then cached
-        from .safety import run_safety
-        run_safety(cfg, ROOT, sel)
-        from .sente import run_sente
-        run_sente(cfg, ROOT, sel)
-    print(f"Game reports for {len(sel)} game(s):")
-    run_game_reports(cfg, ROOT, games, sel, notes, perspective)
-
-
 def cmd_safety(cfg, queries: list[str], force: bool) -> None:
     from .safety import run_safety
 
@@ -300,14 +274,13 @@ def cmd_run(cfg, queries: list[str], latest: int | None, every: bool, notes: boo
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="goreport")
-    ap.add_argument("command", choices=["ingest", "analyze", "derive", "deep", "patterns", "safety", "sente", "game", "review",
+    ap.add_argument("command", choices=["ingest", "analyze", "derive", "deep", "patterns", "safety", "sente", "review",
                                         "run"])
-    ap.add_argument("games", nargs="*", help="game: game ids or parts of filenames")
-    ap.add_argument("--latest", type=int, help="game: your N most recent games (default 1)")
-    ap.add_argument("--all", dest="every", action="store_true", help="game: every game")
-    ap.add_argument("--as", dest="perspective", help="game: report from this player's side (e.g. your opponent)")
+    ap.add_argument("games", nargs="*", help="game ids or parts of filenames (review: one SGF file)")
+    ap.add_argument("--latest", type=int, help="run: your N most recent games (default 1)")
+    ap.add_argument("--all", dest="every", action="store_true", help="run: every game")
     ap.add_argument("--no-notes", "--no-write", dest="no_notes", action="store_true",
-                    help="game: don't ask Claude for new explanations")
+                    help="run/review: don't ask Claude for new explanations")
     ap.add_argument("--force", action="store_true", help="re-analyse games already analysed")
     ap.add_argument("--side", choices=["B", "W", "b", "w"], help="review: only this player's side")
     ap.add_argument("--only", help="analyse only games whose filename contains this text")
@@ -330,8 +303,6 @@ def main(argv: list[str] | None = None) -> None:
         cmd_safety(cfg, a.games, a.force)
     if a.command == "sente":
         cmd_sente(cfg, a.games, a.force)
-    if a.command == "game":
-        cmd_game(cfg, a.games, a.latest, a.every, not a.no_notes, a.perspective)
     if a.command == "review":
         if len(a.games) != 1:
             ap.error("review takes exactly one SGF file")

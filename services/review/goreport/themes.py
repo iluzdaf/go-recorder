@@ -3,7 +3,7 @@
 Code first: a theme is set by code wherever a check backs it, in this order:
   1. the group-safety and sente detectors (playouts and threat tests),
   2. the corner-side-center check,
-  3. the reasons from report_why.py (board checks on the move played and on the better move).
+  3. the reasons from reasons.py (board checks on the move played and on the better move).
 Only when none of those fires is the moment left in "fights" with source "none". For those, the writer (an LLM)
 may pick a theme from LLM_CHOICES, given the explanation already written for the move or its checked facts
 (pick_themes). It answers "unclear" unless the entry names the cause; an unclear move keeps its place.
@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 from typing import Any, Callable
 
-from .report_why import reason_of
+from .reasons import reason_of
 
 # key -> title shown in reports, in the order sections appear.
 THEMES = {
@@ -169,7 +169,7 @@ CHUNK = 10   # mistakes per LLM call
 
 def other_costly(rows: list[dict[str, Any]], pats: dict[int, dict[str, Any]]) -> list[dict[str, Any]]:
     """One game's rows that count as costly but no board check could place (its "Other")."""
-    from .report_why import COSTLY, DECIDED
+    from .reasons import COSTLY, DECIDED
     out = []
     for r in rows:
         p = pats.get(r["move_number"])

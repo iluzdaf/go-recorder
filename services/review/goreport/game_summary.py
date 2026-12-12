@@ -109,38 +109,6 @@ def summary_facts(game, rows, mine, theirs, outcome, dec, habits, acc, phases, d
     return f
 
 
-def story_boards(game: dict[str, Any], visual: list[dict[str, Any]], opp_name: str) -> str:
-    """Small boards under the summary: what each side held after the opening, and each group the story says was lost
-    (its stones marked), so every group the summary names is on a board."""
-    import html as _h
-
-    from .note_cards import _board_at, draw
-
-    if not visual:
-        return ""
-    size = game["board_size"]
-    out = ["<div style='display:flex;gap:14px;flex-wrap:wrap;margin:10px 0'>"]
-    for v in visual:
-        if v["kind"] == "html":
-            out.append(f"<figure id='turn' style='margin:0;max-width:280px'>{v['html']}"
-                       f"<figcaption class='note'>{v['caption']}</figcaption></figure>")
-            continue
-        b = _board_at(game, v["turn"] + 1)
-        if b is None:
-            continue
-        if v["kind"] == "opening":
-            svg = draw(b, size, [], shade={"became_yours": v["yours"], "became_theirs": v["theirs"]}, px=260)
-            cap = f"After the opening (move {v['turn']}): green is yours, red is {_h.escape(opp_name)}'s"
-        else:
-            svg = draw(b, size, [], shade={"group": v["stones"]}, marks=v["stones"], px=260)
-            who = "your" if v["whose"] == "yours" else f"{_h.escape(opp_name)}'s"
-            a, z = v["moves"].split("-")
-            cap = f"Moves {a} to {z}: {who} group in the {v['region']} (marked with triangles) was lost"
-        out.append(f"<figure style='margin:0;max-width:260px'>{svg}<figcaption class='note'>{cap}</figcaption></figure>")
-    out.append("</div>")
-    return "".join(out)
-
-
 def validate(text: str, facts: dict[str, Any]) -> list[str]:
     errs = []
     words = len(text.split())

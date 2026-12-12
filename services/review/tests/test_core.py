@@ -204,16 +204,13 @@ def test_group_rules_keep_the_style_checks():
     assert any("statistics" in e for e in validate(bad, fact))
 
 
-def test_reason_of_counts_each_move_once_in_priority_order():
-    from goreport.report_why import reason_of, reason_totals
+def test_reason_of_takes_the_first_reason_in_priority_order():
+    from goreport.reasons import reason_of
 
     assert reason_of(["own_group_unsettled", "smaller_area"], ["best:cut"]) == "group"
     assert reason_of(["smaller_area"], ["best:connection"]) == "cut"
     assert reason_of(["smaller_area"], []) == "small"
     assert reason_of(["hane"], []) == "other"
-    t = reason_totals([{"reason": "other", "point_loss": 9}, {"reason": "small", "point_loss": 3},
-                       {"reason": "cut", "point_loss": 5}])
-    assert [k for k, *_ in t] == ["cut", "small", "other"]   # biggest first, Other always last
 
 
 def test_group_stones_required_and_expanded():
@@ -253,13 +250,3 @@ def test_corner_side_center():
     corners = [(15, 15), (15, 3), (3, 15), (3, 3), (16, 16), (16, 2), (2, 16), (2, 2)]
     c = check(corners + [(15, 9), (16, 9), (9, 15), (9, 16), (9, 3), (9, 2)], 19, "K10", "K4")
     assert c["flagged"] and c["text"].startswith("Side before center: the side at K4 was still empty")
-
-
-def test_pages_for_other_players_go_to_their_own_folder():
-    from goreport.game_report import page_name, pages_dir
-    g = {"date": "2026-11-27", "game_id": "abc", "me": {"color": "B"},
-         "players": {"B": {"name": "Alice"}, "W": {"name": "Bob"}}}
-    root = Path("/r")
-    assert pages_dir(root) == root / "reports" / "games"
-    assert pages_dir(root, "Bob") == root / "reports" / "for-others"
-    assert page_name(g, "Bob") == "2026-11-27-bob-abc-for-bob.html"

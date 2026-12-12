@@ -8,7 +8,6 @@ The opponent's last move gets a blue triangle on both boards.
 
 from __future__ import annotations
 
-import html
 import json
 from pathlib import Path
 from typing import Any
@@ -130,50 +129,3 @@ def ensure_sente_notes(data: Path, game: dict[str, Any], rows: list[dict[str, An
     return facts_by, notes
 
 
-def _e(s) -> str:
-    return html.escape(str(s if s is not None else ""))
-
-
-CAPTION = {
-    "answered": ("Better: {best}, the bigger move", "After your {you}, {opp}'s best move"),
-    "ignored": ("Better: answer at {best}", "After your {you}, {opp} carries out the threat"),
-    "gote": ("Better: {best}, which {opp} must answer", "After your {you}: what {opp} did next"),
-}
-
-
-def sente_card(f: dict[str, Any], n: dict[str, Any] | None, moment: dict[str, Any], game: dict[str, Any]) -> str:
-    from .coach import check_note, group_points
-    from .note_cards import _board_at, draw
-
-    board = _board_at(game, f["move_number"])
-    opp = "W" if f["you"] == "B" else "B"
-    opp_name = game["players"][opp]["name"]
-    last = moment.get("last")
-    marks = sorted(set((n or {}).get("extra_marks", [])) | ({last} if last and last != "pass" else set()))
-    best_len = n["best_len"] if n else min(3, len(f["best_line"]))
-    punish_len = n["punish_len"] if n else min(3, len(f["punish_line"]))
-    halo = sorted(set(group_points(f, (n or {}).get("group_stones", []))))
-    shade = {"group": halo} if halo else None
-    left = draw(board, f["size"], [(m["move"], m["color"]) for m in f["best_line"][:max(1, best_len)]], marks=marks,
-                shade=shade)
-    right = draw(board, f["size"], [(m["move"], m["color"]) for m in f["punish_line"][:punish_len]],
-                 ring=f["your_move"], ring_color=f["you"], marks=marks, shade=shade)
-    cap_l, cap_r = CAPTION[moment["kind"]]
-    fill = {"best": f["best_move"], "you": f["your_move"], "opp": opp_name}
-    H = ["<div class='card'>"]
-    a = H.append
-    a(f"<div class='note'>You played <b>{_e(f['your_move'])}</b>; the better move was <b>{_e(f['best_move'])}</b>.</div>")
-    a("<div style='display:flex;gap:14px;flex-wrap:wrap;margin:8px 0'>")
-    a(f"<figure style='margin:0'>{left}<figcaption class='note'>{_e(cap_l.format(**fill))}</figcaption></figure>")
-    a(f"<figure style='margin:0'>{right}<figcaption class='note'>{_e(cap_r.format(**fill))}</figcaption></figure>")
-    if n:
-        missing = check_note(dict(n, extra_marks=marks), f)
-        a(f"<div style='flex:1;min-width:280px;font-size:15px;line-height:1.5'><b>{_e(n['lesson'])}</b><br>{_e(n['text'])}</div></div>")
-        if missing:
-            a(f"<div class='note' style='color:var(--bad)'>Check failed: the text names {_e(', '.join(missing))}, which the boards don't show.</div>")
-    else:
-        a("<div style='flex:1;min-width:280px' class='note'>No written explanation for this one yet.</div></div>")
-    a(f"<div class='note'>Blue triangle: {_e(opp_name)}'s move just before yours, and other points the text names. "
-      "Your move is ringed in red.</div>")
-    a("</div>")
-    return "".join(H)

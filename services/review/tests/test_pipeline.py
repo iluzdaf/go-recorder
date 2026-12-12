@@ -124,15 +124,15 @@ def test_a_step_that_marks_a_game_failed_is_retried(tmp_path):
 
 def test_goreport_steps_split_explain_into_notes_and_summary():
     from goreport.pipeline import ALIASES, LLM_STEPS, STEPS, goreport_steps
-    assert STEPS[STEPS.index("sente") + 1:] == ["notes", "summary", "themes", "render"]
+    assert STEPS[STEPS.index("sente") + 1:] == ["notes", "summary", "themes"]
     assert [s.name for s in goreport_steps()] == STEPS
     assert LLM_STEPS == {"notes", "summary", "themes"} and ALIASES["explain"] == ["notes", "summary"]
     code = {s.name: s.code for s in goreport_steps()}
     assert "game_summary.py" not in code["notes"] and "game_summary.py" in code["summary"]
 
 
-def test_changing_summary_code_reruns_summary_and_render_only(tmp_path):
-    """notes -> summary (reads notes) -> themes (reads notes) -> render (reads all three), like goreport's steps."""
+def test_changing_summary_code_reruns_summary_and_what_reads_it_only(tmp_path):
+    """notes -> summary (reads notes) -> themes (reads notes) -> a last step that reads all three."""
     data = tmp_path / "data"
     (data / "games").mkdir(parents=True)
     games = [{"game_id": "g1", "source": {"filename": "g1.sgf"}}]
@@ -156,11 +156,11 @@ def test_changing_summary_code_reruns_summary_and_render_only(tmp_path):
                     outputs=lambda ctx, g: [out(name)], run=runner(name, src))
 
     steps = [step("notes", []), step("summary", ["notes"]), step("themes", ["notes"]),
-             step("render", ["notes", "summary", "themes"])]
+             step("last", ["notes", "summary", "themes"])]
     ctx = Ctx({"paths": {"data_dir": "data"}, "summary_rules": 1}, tmp_path, games, log=lambda *a: None)
     run_pipeline(ctx, steps, games)
-    assert calls == ["notes", "summary", "themes", "render"]
+    assert calls == ["notes", "summary", "themes", "last"]
     calls.clear()
     ctx.cfg["summary_rules"] = 2      # only the summary step's produced_by changes
     run_pipeline(ctx, steps, games)
-    assert calls == ["summary", "render"]
+    assert calls == ["summary", "last"]
