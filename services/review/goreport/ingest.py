@@ -10,7 +10,6 @@ from typing import Any
 
 from sgfmill import sgf
 
-from .board import position_hashes
 
 GAME_SCHEMA_VERSION = 1
 COLS = "ABCDEFGHJKLMNOPQRST"
@@ -126,12 +125,6 @@ def load_game(path: Path, aliases: list[str], default_rank: str | None) -> dict[
             if text and not re.fullmatch(r"\d{1,3}", text):  # skip bare move counters
                 comments.append({"move_number": mn, "text": text})
 
-    # Position keys for every position 0..N (position k = after k moves), for joining
-    # with commentary / other sources. See board.position_hashes.
-    hashes = position_hashes(size, setup, moves)
-    for i, m in enumerate(moves):
-        m["position_before"] = hashes[i]
-
     komi = root.get("KM") if root.has_property("KM") else None
     try:
         handicap = int(prop("HA") or 0)
@@ -171,6 +164,5 @@ def load_game(path: Path, aliases: list[str], default_rank: str | None) -> dict[
         },
         "setup": setup,
         "moves": moves,
-        "final_position": hashes[-1],
         "comments": comments,
     }

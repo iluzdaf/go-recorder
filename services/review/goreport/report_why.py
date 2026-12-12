@@ -1,4 +1,4 @@
-"""'Why you lost points' on the report card. Each costly move is looked at twice, and each look adds up to 100%:
+"""Why a move lost points (used by the game page and the themes step). Each costly move is looked at twice, and each look adds up to 100%:
 what you missed (what the better move would have done) and how your move fell short (what was wrong with the move
 you played). Each move also keeps one main reason, used to group 'Your biggest mistakes'."""
 
@@ -8,6 +8,7 @@ import html
 from typing import Any
 
 COSTLY = 2.0   # points lost for a move to count as costly
+DECIDED = 0.10  # positions where the mover's winrate is <10% or >90% are 'already decided'
 
 # Checked in this order; a move goes under the first reason it matches, so every point lost is counted once.
 REASONS: list[tuple[str, str, set[str]]] = [

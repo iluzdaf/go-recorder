@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .ingest import rank_to_number
-from .report import CSS, PHASES, board_svg
+from .page import CSS, PHASES, board_svg
 from .report_why import reach_of
 
 LABELS = ["brilliant", "best", "good", "inaccuracy", "mistake", "blunder"]
@@ -199,7 +199,7 @@ def ensure_notes(data: Path, game: dict[str, Any], rows: list[dict[str, Any]], k
               and f["confirmed_loss_200_visits"] >= 0.6 * f["point_loss"]]
     notes_path = data / "derived" / "game_notes" / f"{gid}{suffix}.json"
     notes_path.parent.mkdir(parents=True, exist_ok=True)
-    if not notes_path.exists() and not suffix:   # reuse explanations the report card already has for this game
+    if not notes_path.exists() and not suffix:   # reuse explanations already written for this game
         cn = data / "derived" / "coach_notes.json"
         seed = [n for n in json.loads(cn.read_text()) if n["game_id"] == gid] if cn.exists() else []
         notes_path.write_text(json.dumps(seed, ensure_ascii=False, indent=1))
@@ -356,7 +356,7 @@ def moment_card(title: str, why: str, r: dict[str, Any], game: dict[str, Any], f
                 bare: bool = False, one_theme: bool = False) -> str:
     """A key moment: heading, one line on why it matters, then the explanation card (or the board alone).
     `bare`: the card only, for a page that puts the habit in the heading itself."""
-    from .report_coach import note_card
+    from .note_cards import note_card
 
     H = [] if bare else [f"<h3>{_e(title)}</h3>"]
     a = H.append
