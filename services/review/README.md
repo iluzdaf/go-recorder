@@ -8,7 +8,7 @@
 ## Local Development
 
 - Python and the packages are managed with [uv](https://docs.astral.sh/uv/): `pyproject.toml` and `uv.lock`.
-- `uv sync` (uv installs Python 3.12 itself; a system or conda Python is never used)
+- `uv sync` (uv installs Python 3.14 itself, the same version as the detection service; a system or conda Python is never used)
 - `uv run pytest`
 - Running the pipeline needs KataGo, its networks and a `config.toml` (copy `config.example.toml`).
 
