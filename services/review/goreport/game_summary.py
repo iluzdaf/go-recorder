@@ -14,12 +14,12 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .coach_writer import COORD, ENGINE_TALK, STAT, claude_cli
+from .coach_writer import COORD, ENGINE_TALK, STAT, claude_cli, level_words
 
 SCHEMA = {"type": "object", "properties": {"summary": {"type": "string",
           "description": "3 to 5 sentences, 50 to 110 words"}}, "required": ["summary"]}
 
-RULES = """Write a short summary of one Go game for the player who played it, a 20 to 25 kyu beginner (call them
+RULES = """Write a short summary of one Go game for the player who played it, {level} player (call them
 "you"). It sits under a chart of their win chance through the game. Tell it like a good game-review video: the
 players' styles and plans, what each side built, where the game swung and why, how it ended, and the one thing to
 take away.
@@ -83,6 +83,7 @@ def summary_facts(game, rows, mine, theirs, outcome, dec, habits, acc, phases, d
     won = result.upper().startswith(me["color"]) if result else None
     f = {
         "you_played": "Black" if me["color"] == "B" else "White",
+        "player_rank": me.get("rank"),
         "result": ("you won" if won else "you lost") + (" by resignation" if "+R" in result.upper() else "") if result else
                   "no result recorded",
         "phases": phase_story,
@@ -176,7 +177,7 @@ def ensure_summary(data: Path, cfg: dict[str, Any], gid: str, facts: dict[str, A
         runner = claude_cli(cfg.get("coach", {}).get("model"), schema=SCHEMA)
         feedback = None
         for _ in range(3):
-            p = f"{RULES}\nFacts:\n{json.dumps(facts, ensure_ascii=False)}\n\nReturn the JSON object only."
+            p = f"{RULES.replace('{level}', level_words(facts.get('player_rank')))}\nFacts:\n{json.dumps(facts, ensure_ascii=False)}\n\nReturn the JSON object only."
             if feedback:
                 p += f"\n\nYour previous answer failed these checks, fix them: {feedback}"
             text = runner(p)["summary"].strip()

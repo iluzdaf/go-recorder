@@ -249,8 +249,8 @@ def _katago(cfg: dict, *keys: str) -> dict:
 
 def _run_analyze(ctx: Ctx, games: list[dict]) -> None:
     from .cli import cmd_analyze
-    for g in games:   # one engine start per game keeps cmd_analyze unchanged; analysis dominates the time anyway
-        cmd_analyze(ctx.cfg, force=True, only=g["game_id"])
+    # all at once: one engine start, and both sides of a shared game share one search (analyze_games)
+    cmd_analyze(ctx.cfg, force=True, ids=[g["game_id"] for g in games])
 
 
 def _run_derive(ctx: Ctx, games: list[dict]) -> None:
@@ -398,7 +398,8 @@ def goreport_steps() -> list[Step]:
              run=_run_derive),
         Step("deep", True, ["deep.py", "katago.py"],
              settings=lambda ctx: _katago(ctx.cfg, "model", "rules"),
-             inputs=lambda ctx, g: {"game": hash_file(_game_file(ctx, g)), "moves": ctx.slice_hash(_moves(ctx), g["game_id"])},
+             inputs=lambda ctx, g: {"game": hash_file(_game_file(ctx, g)), "moves": ctx.slice_hash(_moves(ctx), g["game_id"]),
+                                    "analysis": hash_file(_per_game(ctx, "analysis", g))},
              outputs=lambda ctx, g: [_per_game(ctx, "deep", g)],
              run=_run_deep),
         Step("patterns", False, ["patterns.py", "kifusensei"],

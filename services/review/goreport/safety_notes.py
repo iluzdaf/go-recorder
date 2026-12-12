@@ -86,7 +86,7 @@ def group_facts(moment: dict[str, Any], rows: list[dict[str, Any]], pats: dict, 
         f["punish_line"] = play_line(after, opp, moment.get("attack_line") or [])
         f["punish_line_purposes"] = line_purposes(game, row["move_number"], opp, f["punish_line"], after_move=row["move"])
     f["territory_map_flips"] = {"became_theirs": list(moment["stones"]), "became_yours": []}
-    f.pop("human_20k", None)
+    f.pop("human_at_your_level", None)
     kind = moment["kind"]
     f["moment_type"] = {"weakened": "left_weak", "elsewhere": "left_weak"}.get(kind, kind)
     if kind == "missed_attack":

@@ -10,7 +10,7 @@ from typing import Any
 from .ingest import rank_to_number
 from .katago import Engine
 
-ANALYSIS_SCHEMA_VERSION = 1
+ANALYSIS_SCHEMA_VERSION = 2   # 2: keeps the ownership map (later steps reuse it instead of asking again)
 KATAGO_RULES = {"japanese", "chinese", "korean", "aga", "new-zealand", "tromp-taylor"}
 TOP_N = 5
 
@@ -68,8 +68,14 @@ def build_request(game: dict[str, Any], rules_default: str, profile: str | None)
     return req
 
 
-def compact(resp: dict[str, Any], game: dict[str, Any]) -> dict[str, Any]:
+def compact(resp: dict[str, Any], game: dict[str, Any], human_policy: list[float] | None = None) -> dict[str, Any]:
+    """One position's record. human_policy, when given, comes from a separate policy-only query at this side's rank
+    (the search itself is shared by both sides of a game); otherwise from the search's own humanPrior/humanPolicy."""
     size = game["board_size"]
+    if human_policy is not None:
+        resp = {**resp, "humanPolicy": human_policy,
+                "moveInfos": [{**m, "humanPrior": human_policy[policy_index(m["move"], size)]}
+                              for m in resp.get("moveInfos", []) if policy_index(m["move"], size) < len(human_policy)]}
     t = resp["turnNumber"]
     root = resp.get("rootInfo", {})
     infos = sorted(resp.get("moveInfos", []), key=lambda m: m.get("order", 99))
@@ -79,6 +85,7 @@ def compact(resp: dict[str, Any], game: dict[str, Any]) -> dict[str, Any]:
         "score_lead_b": round(root.get("scoreLead", 0.0), 2),
         "visits": root.get("visits"),
         "settled_fraction": _settled_fraction(resp.get("ownership")),
+        "ownership": [round(v, 3) for v in resp.get("ownership") or []],
         "top_moves": [
             {
                 "move": m["move"],
@@ -116,23 +123,47 @@ def compact(resp: dict[str, Any], game: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def human_policy_request(game: dict[str, Any], rules_default: str, profile: str, qid: str) -> dict[str, Any]:
+    """Policy only (one visit) at every turn, for the human-style move probabilities at one rank."""
+    req = build_request(game, rules_default, profile)
+    req.update(id=qid, maxVisits=1, includeOwnership=False)
+    return req
+
+
 def analyze_games(games: list[dict[str, Any]], engine: Engine, meta: dict[str, Any],
                   rules_default: str, out_dir: Path, write_json) -> None:
+    """Analyse each game. Both sides of a shared game (same base_game_id) share one search; each side then only adds
+    a cheap policy-only pass for the human-style probabilities at its own rank."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    pending = []
+    groups: dict[str, list[dict[str, Any]]] = {}
     for g in games:
-        profile = human_profile(g["me"]["rank"]) if engine.has_human else None
-        engine.submit(build_request(g, rules_default, profile))
-        pending.append((g, profile))
-    for g, profile in pending:
+        groups.setdefault(g.get("base_game_id", g["game_id"]), []).append(g)
+    pending = []
+    for base, sides in groups.items():
+        shared = len(sides) > 1
+        profiles = [human_profile(g["me"]["rank"]) if engine.has_human else None for g in sides]
+        req = build_request(sides[0], rules_default, None if shared else profiles[0])
+        req["id"] = f"{base}-search"
+        engine.submit(req)
+        if shared:
+            for g, prof in zip(sides, profiles):
+                if prof:
+                    engine.submit(human_policy_request(g, rules_default, prof, f"{g['game_id']}-human"))
+        pending.append((sides, profiles, shared, req["id"]))
+    for sides, profiles, shared, qid in pending:
         t0 = time.time()
-        resps = engine.wait(g["game_id"], len(g["moves"]) + 1)
-        record = {
-            "schema_version": ANALYSIS_SCHEMA_VERSION,
-            "game_id": g["game_id"],
-            "engine": {**meta, "human_profile": profile},
-            "analyzed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-            "positions": [compact(r, g) for r in resps],
-        }
-        write_json(out_dir / f"{g['game_id']}.json", record)
-        print(f"  analysed {g['source']['filename']} ({len(g['moves'])} moves) {time.time()-t0:.0f}s", flush=True)
+        n = len(sides[0]["moves"]) + 1
+        resps = engine.wait(qid, n)
+        for g, prof in zip(sides, profiles):
+            hp = ([r.get("humanPolicy") for r in engine.wait(f"{g['game_id']}-human", n)]
+                  if shared and prof else [None] * n)
+            record = {
+                "schema_version": ANALYSIS_SCHEMA_VERSION,
+                "game_id": g["game_id"],
+                "engine": {**meta, "human_profile": prof},
+                "analyzed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "positions": [compact(r, g, h) for r, h in zip(resps, hp)],
+            }
+            write_json(out_dir / f"{g['game_id']}.json", record)
+        print(f"  analysed {sides[0]['source']['filename']} ({len(sides[0]['moves'])} moves"
+              f"{', both sides' if shared else ''}) {time.time()-t0:.0f}s", flush=True)

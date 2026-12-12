@@ -32,7 +32,7 @@ SCHEMA = {
     "required": ["lesson", "text", "best_len", "punish_len", "extra_marks", "shade", "group_stones"],
 }
 
-RULES = """You are a patient Go teacher writing for a 22 kyu player (call them "you"). Explain ONE of their costly moves.
+RULES = """You are a patient Go teacher writing for {level} player (call them "you"). Explain ONE of their costly moves.
 
 Use ONLY the facts given in the JSON below. Never invent a variation, a group's status, a count of points or a reason
 that the facts don't state. If the facts don't show why the move lost points, say so plainly, as one example below does.
@@ -45,7 +45,7 @@ How the facts work:
   chain's own side) changed between before and after the player's move. owner_before assumes best play.
 - territory_map_flips: points whose expected owner changed after the player's move ("became_theirs" / "became_yours").
 - short_of_liberties_before: chains with 1-2 liberties near the action. findings_*: exact Kifu-Sensei board checks.
-- human_20k: probability that a 20k plays each move (human-style model). candidates_200_visits: other moves KataGo
+- human_at_your_level: probability that a player of this level plays each move (human-style model). candidates_200_visits: other moves KataGo
   checked, with the score lead for the player after each.
 - best_line_purposes / punish_line_purposes: for each numbered move of the two lines, what it verifiably does on the
   board (atari, capture, connection, extension, liberties, and "protects the cutting point at X").
@@ -53,7 +53,7 @@ How the facts work:
 
 Writing rules:
 - 40 to 90 words. Write like a friendly teacher talking over the board, in short plain sentences, not a report.
-  No jargon a 22k wouldn't know (atari, ladder, cut, eye, empty triangle are fine).
+  No jargon such a player wouldn't know (atari, ladder, cut, eye, empty triangle are fine).
 - NO numbers or statistics: no point counts, no percentages, no win chances, no "20k players" odds, no visit counts,
   no "KataGo expects". The only digits allowed are coordinates and the move numbers of the drawn lines.
   Say "a big group", "the whole corner", "a small mistake", "an easy move to miss" instead.
@@ -101,6 +101,20 @@ STYLE_VERSION = hashlib.sha1(
     (RULES + (Path(__file__).parent / "prompts" / "coach_examples.json").read_text()).encode()).hexdigest()[:8]
 
 
+def level_words(rank: str | None) -> str:
+    """The player's level as the prompts say it: "a 14 kyu", "a 2 dan", or "a beginner" when unknown.
+
+    The rank is the SGF's, or the one estimated from the moves (strength.py), so the notes are pitched at the level
+    the player actually showed instead of one fixed level."""
+    from .ingest import parse_rank
+    r = parse_rank(rank)
+    if not r:
+        return "a beginner"
+    n, kind = r[:-1], r[-1]
+    article = "an" if n in ("8", "11", "18") else "a"
+    return f"{article} {n} {'kyu' if kind == 'k' else 'dan' if kind == 'd' else 'professional dan'}"
+
+
 def plain_level(rank: str | None) -> bool:
     """Players weaker than 15 kyu get plain words: no sente/gote, no talk of risk (simpler words for beginners)."""
     from .ingest import rank_to_number
@@ -120,7 +134,7 @@ def prompt_for(fact: dict[str, Any], examples: list[dict[str, Any]], feedback: s
                rules: str = RULES) -> str:
     ex = "\n\n".join(f"Example ({e['lesson']}):\n{e['text']}" for e in examples[:4])
     view = {k: v for k, v in fact.items() if k not in ("game_id",)}
-    p = (f"{rules}\nExamples of the style the player liked (for other positions; don't reuse their facts):\n\n{ex}\n\n"
+    p = (f"{rules.replace('{level}', level_words(fact.get('player_rank')))}\nExamples of the style the player liked (for other positions; don't reuse their facts):\n\n{ex}\n\n"
          f"Board before the move (X = Black, O = White; the player is {'Black' if fact['you'] == 'B' else 'White'}):\n"
          f"{fact['board']}\n\nFacts:\n{json.dumps(view, ensure_ascii=False)}\n\nReturn the JSON object only.")
     if feedback:

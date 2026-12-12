@@ -2,7 +2,7 @@
 
 `coach_facts` gathers, for each of your costliest mistakes, only things the pipeline has verified:
 KataGo's best move and line, the opponent's best answer to the move you played (what your move allowed),
-stones each line captures, the human-style model's odds for a 20k, and Kifu-Sensei's board findings.
+stones each line captures, the human-style model's odds at the player's level, and Kifu-Sensei's board findings.
 An explanation (data/derived/coach_notes.json) is written from these facts alone, and every coordinate
 it names must be drawn on the board (`coords_in` / `check_note`).
 """
@@ -165,7 +165,8 @@ def coach_facts(rows: list[dict[str, Any]], pats: dict, games_by_id: dict, mista
             "punish_line": play_line(after, opp, nxt["best_pv"]) if nxt else [],
             "opponent_actual_reply": nxt["move"] if nxt else None,
             "opponent_reply_loss": nxt["point_loss"] if nxt else None,
-            "human_20k": {"your_move": r.get("human_prob"), "best_move": r.get("best_human_prob")},
+            "player_rank": g["me"].get("rank"),
+            "human_at_your_level": {"your_move": r.get("human_prob"), "best_move": r.get("best_human_prob")},
             "signals": p.get("signals", []), "best_signals": p.get("best_signals", []),
             "findings_your_move": keep(p.get("findings", [])),
             "findings_best_move": keep(p.get("best_findings", [])),
