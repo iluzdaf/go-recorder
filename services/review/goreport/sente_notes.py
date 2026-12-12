@@ -70,7 +70,7 @@ def sente_facts(moment: dict[str, Any], rows: list[dict[str, Any]], pats: dict, 
     f["best_line_purposes"] = line_purposes(game, row["move_number"], me, f["best_line"])
     f["punish_line"] = play_line(after, opp, moment.get("after_line") or [])
     f["punish_line_purposes"] = line_purposes(game, row["move_number"], opp, f["punish_line"], after_move=row["move"])
-    for k in ("human_20k", "territory_map_flips", "groups_that_swung_after_your_move", "candidates_200_visits"):
+    for k in ("human_at_your_level", "territory_map_flips", "groups_that_swung_after_your_move", "candidates_200_visits"):
         f.pop(k, None)
     f["territory_map_flips"] = {"became_theirs": [], "became_yours": []}
     kind = moment["kind"]

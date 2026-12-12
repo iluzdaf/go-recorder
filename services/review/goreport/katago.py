@@ -21,14 +21,15 @@ def katago_version(binary: str) -> str:
 
 class Engine:
     def __init__(self, binary: str, config: Path, model: Path, visits: int,
-                 human_model: Path | None = None, threads: int = 32):
+                 human_model: Path | None = None, threads: int = 32, search_threads: int = 2,
+                 batch: int = 128):
         self.visits = visits
         self.has_human = human_model is not None
         overrides = ",".join([
             f"maxVisits={visits}",
             f"numAnalysisThreads={threads}",
-            "numSearchThreadsPerAnalysisThread=2",
-            "nnMaxBatchSize=128",
+            f"numSearchThreadsPerAnalysisThread={search_threads}",
+            f"nnMaxBatchSize={batch}",
             "logToStderr=false",
             "reportAnalysisWinratesAs=BLACK",
         ])
@@ -41,6 +42,7 @@ class Engine:
         self._responses: dict[str, list[dict[str, Any]]] = defaultdict(list)
         self._errors: dict[str, str] = {}
         self._lock = threading.Condition()
+        self._write = threading.Lock()   # several games can share one engine from different threads
         self._reader = threading.Thread(target=self._read, daemon=True)
         self._reader.start()
 
@@ -63,8 +65,10 @@ class Engine:
 
     def submit(self, request: dict[str, Any]) -> None:
         assert self.proc.stdin
-        self.proc.stdin.write(json.dumps(request) + "\n")
-        self.proc.stdin.flush()
+        line = json.dumps(request) + "\n"
+        with self._write:
+            self.proc.stdin.write(line)
+            self.proc.stdin.flush()
 
     def wait(self, qid: str, expected: int) -> list[dict[str, Any]]:
         with self._lock:
