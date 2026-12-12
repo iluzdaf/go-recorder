@@ -21,7 +21,9 @@ RUN curl -fsSL -o katago.zip "https://github.com/lightvector/KataGo/releases/dow
     && mkdir -p /opt/katago && mv app/usr/bin/katago app/usr/lib analysis_example.cfg /opt/katago/
 
 # Cloud Run's L4 driver is 535 (CUDA 12.2), so the CUDA runtime and KataGo's build stay at or below 12.2.
-FROM nvidia/cuda:12.2.2-cudnn8-runtime-ubuntu22.04
+# The base image has only NVIDIA's apt repository; just the libraries KataGo links are installed below
+# (cuBLAS, NVRTC, cuDNN 8), not the whole CUDA runtime. Ollama brings its own.
+FROM nvidia/cuda:12.2.2-base-ubuntu22.04
 
 ARG KATAGO_NET=kata1-b18c384nbt-s9996604416-d4316597426.bin.gz
 ARG KATAGO_NET_SHA256=9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d
@@ -32,7 +34,8 @@ ARG LLM_MODEL=qwen3:14b
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/*
+        libcublas-12-2 cuda-nvrtc-12-2 libcudnn8=8.9.*+cuda12.2 \
+    && rm -rf /var/lib/apt/lists/* /usr/lib/x86_64-linux-gnu/libcudnn_*train* /usr/local/cuda-12.2/targets/x86_64-linux/lib/*.a
 
 # KataGo and its two networks (KataGo Neural Network License; see THIRD_PARTY_NOTICES.md), checked by hash.
 # The release binary is an AppImage, which needs FUSE to run; it is unpacked in the katago stage instead.

@@ -49,11 +49,12 @@
 
 ## Container
 
-- `services/review/Dockerfile`, on `nvidia/cuda` 12.2 with cuDNN 8: Cloud Run's L4 driver is 535 (CUDA 12.2), so nothing newer.
+- `services/review/Dockerfile`, on `nvidia/cuda` 12.2 (base) with cuDNN 8: Cloud Run's L4 driver is 535 (CUDA 12.2), so nothing newer.
   - Python 3.14 and the locked packages with uv, as locally.
   - KataGo's CUDA build and both networks, downloaded at build time and checked by SHA-256.
     - The release binary is an AppImage, which needs FUSE; a build stage unpacks it, and its bundled libraries go in `/opt/katago/lib`.
-  - About 9 GB without the note model; qwen3:14b adds about 9 GB.
+  - Only the CUDA libraries KataGo links (cuBLAS, NVRTC, cuDNN 8 without its training parts) are installed on `nvidia/cuda` base.
+  - About 6.6 GB without the note model; qwen3:14b adds about 9 GB.
   - Ollama, copied from the `ollama/ollama` image without its CUDA 13 libraries, and the note model pulled into the image so a cold start
     doesn't download it. `--build-arg LLM_MODEL=` builds without it.
   - `docker-start.sh` starts Ollama, then the API on `$PORT`.
