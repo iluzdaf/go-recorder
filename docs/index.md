@@ -35,6 +35,10 @@
   - `POST /detect` contract and auth.
   - Detection approach and known limitations.
   - Local development and Cloud Run deploy.
+- `docs/review-service.md`
+  - Game-review service purpose and boundary.
+  - Current state, local development and CI.
+  - Licences and what must stay out of the repo.
 - `docs/supabase.md`
   - Local Supabase setup.
   - Migration rules.

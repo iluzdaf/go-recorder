@@ -1,0 +1,42 @@
+# Review Service
+
+## Purpose
+
+- Reviews shared games: win-chance chart, move labels, accuracy, key moments, groups left weak, sente and gote, and short written notes.
+- Lives in `services/review/` as a Python package, `goreport`.
+- Planned as a FastAPI service on Cloud Run with an L4 GPU, started per shared game; not deployed yet.
+  - `POST /review` (API key) and `GET /health`, same setup as the detection service.
+  - Deploy will mirror `deploy-detection.yml`: pytest, `gcloud run deploy --source`, secrets from Secret Manager, health check.
+
+## Boundary
+
+- A separate backend boundary, like the detection service; not part of the Next.js app.
+- Runs KataGo and its networks, downloaded at build time and never committed.
+- Holds no personal data: no player aliases, kifu folders or reports are committed (`config.toml`, `data/`, `reports/` and `models/` are gitignored).
+- Writing style comes only from the service's own rules (`goreport/coach_writer.py`) and `goreport/prompts/voice.md`.
+  - Do not add commentary or review text that is only licensed for personal use.
+
+## Current State
+
+- Pipeline code copied from the local goreport project.
+- Personal-only parts left out: story pages, the style-guide builder and its sources.
+- Still assumes a "you" player from `config.toml` aliases; a both-players mode is planned.
+- Written notes still use the Claude Code CLI; an LLM harness with Ollama is planned.
+
+## Local Development
+
+- Run from `services/review/`.
+- `python3.12 -m venv .venv`
+- `.venv/bin/python -m pip install -r requirements-dev.txt`
+- `.venv/bin/python -m pytest`
+  - Pure-Python tests; no KataGo needed.
+
+## CI
+
+- `.github/workflows/ci-review.yml` runs the tests on pull requests that touch `services/review/`.
+
+## Licences
+
+- `services/review/THIRD_PARTY_NOTICES.md`
+  - Kifu-Sensei (MIT), ported in `goreport/kifusensei/`.
+  - KataGo Neural Network License for the `kata1` network and the Human SL network.

@@ -1,0 +1,29 @@
+name: CI (review service)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - services/review/**
+      - .github/workflows/ci-review.yml
+
+jobs:
+  pytest:
+    name: pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/review/requirements-dev.txt
+
+      - name: Install dependencies
+        working-directory: services/review
+        run: pip install -r requirements-dev.txt
+
+      - name: Test
+        working-directory: services/review
+        run: python -m pytest
