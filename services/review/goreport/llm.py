@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable
 
-DEFAULT_MODEL = "gemma4:12b"
+DEFAULT_MODEL = "qwen3:14b"   # passed the fact checks most often of gemma4:12b, qwen3:14b, mistral-nemo:12b (Dec 2026)
 DEFAULT_HOST = "http://localhost:11434"
 TEMPERATURE = 0.3
 NUM_CTX = 16384   # rules, examples and a game's facts run to several thousand tokens; Ollama's default window cuts them
@@ -70,6 +70,7 @@ def runner(cfg: dict[str, Any] | None = None, schema: dict[str, Any] | None = No
             "messages": [{"role": "user", "content": prompt}],
             "format": schema or SCHEMA,
             "stream": False,
+            "think": False,   # thinking models (qwen3) would spend minutes reasoning before every short answer
             "options": {"temperature": TEMPERATURE, "num_ctx": NUM_CTX},
         }, s["timeout"])
         text = (out.get("message") or {}).get("content", "")

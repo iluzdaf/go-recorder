@@ -214,6 +214,7 @@ def write_notes(facts: list[dict[str, Any]], notes_path: Path, runner: Callable[
     return out
 
 
+LESSON_MAX_WORDS = 12
 POINT = re.compile(r"^[A-HJ-T](1[0-9]|[1-9])$")
 
 
@@ -224,6 +225,9 @@ def malformed(note: dict[str, Any], fact: dict[str, Any]) -> list[str]:
     for k in ("lesson", "text"):
         if not isinstance(note.get(k), str):
             errs.append(f"{k} must be text")
+    if isinstance(note.get("lesson"), str) and not 1 <= len(note["lesson"].split()) <= LESSON_MAX_WORDS:
+        errs.append(f"lesson is {len(note['lesson'].split())} words: one short habit, under {LESSON_MAX_WORDS} words; "
+                    "the explanation goes in text")
     for k, line in (("best_len", "best_line"), ("punish_len", "punish_line")):
         v = note.get(k)
         if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= len(fact[line]):

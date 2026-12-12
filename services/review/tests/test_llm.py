@@ -30,7 +30,7 @@ def test_runner_asks_ollama_for_json_that_matches_the_schema(monkeypatch):
     out = llm.runner({"llm": {"model": "m:12b"}}, schema=schema, post=post)("Write it.")
     assert out == {"summary": "A calm game."}
     assert sent["url"] == "http://localhost:11434/api/chat"
-    assert sent["body"]["model"] == "m:12b" and sent["body"]["format"] == schema and sent["body"]["stream"] is False
+    assert sent["body"]["model"] == "m:12b" and sent["body"]["format"] == schema and sent["body"]["stream"] is False and sent["body"]["think"] is False
     assert sent["body"]["messages"] == [{"role": "user", "content": "Write it."}]
 
 
@@ -63,6 +63,8 @@ def test_a_malformed_answer_is_sent_back_not_crashed_on():
     assert "best_len must be a whole number from 0 to 2" in errs and "punish_len must be a whole number from 0 to 1" in errs
     assert "extra_marks must hold board points like D4 only, not: at L10, , Z4" in errs
     assert "group_stones must be a list of points" in errs
+    long = dict(good, lesson="You played B6 to connect your stones, but this was too slow because the area is small.")
+    assert any(e.startswith("lesson is 17 words") for e in malformed(long, _fact()))
 
 
 def test_notes_written_before_the_llm_goes_away_are_kept(tmp_path, monkeypatch):

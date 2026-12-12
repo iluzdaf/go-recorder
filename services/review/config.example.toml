@@ -22,5 +22,5 @@ rules = "japanese"
 [llm]
 # Notes, summary and themes are written by an open model through Ollama (goreport/llm.py), from checked facts.
 # GOREPORT_LLM_MODEL and OLLAMA_HOST in the environment win over these.
-model = "gemma4:12b"
+model = "qwen3:14b"
 host = "http://localhost:11434"
