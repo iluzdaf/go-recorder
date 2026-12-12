@@ -18,6 +18,7 @@ PROFILES = ["20k", "17k", "14k", "11k", "8k", "5k", "2k", "2d", "5d"]
 # Profiles whose mean log-probability is within this many nats of the best one are kept in the range.
 TOLERANCE = 0.03
 MIN_MOVES = 15
+SYMMETRIES = 8
 FLOOR = 1e-6
 
 
@@ -75,16 +76,21 @@ def _request(game: dict[str, Any], turns: list[int], profile: str, rules_default
         "analyzeTurns": turns,
         "maxVisits": 1,
         "includePolicy": True,
-        "overrideSettings": {"humanSLProfile": profile_name(profile)},
+        # average the network over all 8 board orientations: one orientation picked at random per position made
+        # the estimate wobble between runs
+        "overrideSettings": {"humanSLProfile": profile_name(profile), "rootNumSymmetriesToSample": SYMMETRIES},
     }
     if game["moves"] and game["setup"]["B"] and not game["setup"]["W"] and game["moves"][0]["color"] == "W":
         req["initialPlayer"] = "W"
     return req
 
 
-def estimate(engine, game: dict[str, Any], color: str, rules_default: str) -> dict[str, Any] | None:
-    """Estimate the strength of the player of `color` ("B" or "W"). Needs an engine started with the human model."""
-    if not engine.has_human:
+def estimate(engine, game: dict[str, Any], color: str, rules_default: str, human_main: bool = False) -> dict[str, Any] | None:
+    """Estimate the strength of the player of `color` ("B" or "W").
+
+    Needs an engine with the human model: either added to a normal engine (moves read from humanPolicy), or, faster,
+    loaded as the main model (human_main=True, moves read from policy, one network evaluation per position)."""
+    if not (engine.has_human or human_main):
         return None
     turns = [i for i, m in enumerate(game["moves"]) if m["color"] == color]
     if len(turns) < MIN_MOVES:
@@ -95,7 +101,7 @@ def estimate(engine, game: dict[str, Any], color: str, rules_default: str) -> di
     scores: dict[str, float] = {}
     for p in PROFILES:
         resps = engine.wait(f"{game['game_id']}-strength-{color}-{p}", len(turns))
-        s = mean_log_prob([r.get("humanPolicy") for r in resps], played, game["board_size"])
+        s = mean_log_prob([r.get("policy" if human_main else "humanPolicy") for r in resps], played, game["board_size"])
         if s is not None:
             scores[p] = s
     return fit(scores)

@@ -239,10 +239,11 @@ def cmd_review(cfg, sgf_path: str, side: str | None, notes: bool) -> None:
     human = (ROOT / k["human_model"]) if k.get("human_model") else None
     missing = [g for g in sides if not g["me"]["rank"]]
     if missing and human and human.exists():
-        engine = Engine(k["binary"], Path(k["config"]), Path(k["model"]), 1, human)
+        # the human model as the main model: one network evaluation per position, many positions per GPU batch
+        engine = Engine(k["binary"], Path(k["config"]), human, 1, threads=128, search_threads=1)
         try:
             for g in missing:
-                est = estimate(engine, g, g["me"]["color"], k["rules"])
+                est = estimate(engine, g, g["me"]["color"], k["rules"], human_main=True)
                 if est:
                     g["me"].update(rank=est["rank"], rank_source="estimated", rank_label=est["label"],
                                    rank_scores=est["scores"])
