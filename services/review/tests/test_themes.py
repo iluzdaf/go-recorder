@@ -74,8 +74,8 @@ def test_pick_themes_survives_a_failing_runner(tmp_path):
 def test_fact_items_carry_only_the_checked_facts():
     from goreport.themes import fact_item, note_item, prompt_for
     row = {"move_number": 30, "phase": "middlegame"}
-    f = fact_item(row, {"your_move": "C3", "best_move": "D4", "board": "x", "game_id": "g", "human_20k": {}, "findings_your_move": []})
-    assert f["lesson"] == "" and '"best_move": "D4"' in f["text"] and "human_20k" not in f["text"] and "findings_your_move" not in f["text"]
+    f = fact_item(row, {"your_move": "C3", "best_move": "D4", "board": "x", "game_id": "g", "human_at_your_level": {}, "findings_your_move": []})
+    assert f["lesson"] == "" and '"best_move": "D4"' in f["text"] and "human_at_your_level" not in f["text"] and "findings_your_move" not in f["text"]
     n = note_item(row, {"lesson": "Look first", "text": "note"})
     p = prompt_for([f, n])
     assert "Move 30 (middlegame).\nChecked facts" in p and "Lesson: Look first" in p
