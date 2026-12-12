@@ -21,14 +21,15 @@ def katago_version(binary: str) -> str:
 
 class Engine:
     def __init__(self, binary: str, config: Path, model: Path, visits: int,
-                 human_model: Path | None = None, threads: int = 32):
+                 human_model: Path | None = None, threads: int = 32, search_threads: int = 2,
+                 batch: int = 128):
         self.visits = visits
         self.has_human = human_model is not None
         overrides = ",".join([
             f"maxVisits={visits}",
             f"numAnalysisThreads={threads}",
-            "numSearchThreadsPerAnalysisThread=2",
-            "nnMaxBatchSize=128",
+            f"numSearchThreadsPerAnalysisThread={search_threads}",
+            f"nnMaxBatchSize={batch}",
             "logToStderr=false",
             "reportAnalysisWinratesAs=BLACK",
         ])

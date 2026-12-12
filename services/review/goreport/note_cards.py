@@ -127,7 +127,7 @@ def note_card(f: dict[str, Any], n: dict[str, Any], g: dict[str, Any], title: st
         a(f"<div class='note' style='color:var(--bad)'>Check failed: the text names {_e(', '.join(missing))}, which the boards don't show.</div>")
     if facts_details:
         facts_view = {k: f[k] for k in ("lead_before_for_you", "point_loss", "confirmed_loss_200_visits", "best_line", "punish_line",
-                                        "opponent_actual_reply", "candidates_200_visits", "human_20k", "signals", "best_signals",
+                                        "opponent_actual_reply", "candidates_200_visits", "human_at_your_level", "signals", "best_signals",
                                         "groups_that_swung_after_your_move", "short_of_liberties_before",
                                         "findings_your_move", "findings_best_move")}
         a(f"<details><summary class='note'>Facts used</summary><pre style='white-space:pre-wrap;font-size:12px'>"

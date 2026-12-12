@@ -20,7 +20,12 @@
 
 - Pipeline code copied from the local goreport project.
 - Personal-only parts left out: story pages, the style-guide builder and its sources.
-- Still assumes a "you" player from `config.toml` aliases; a both-players mode is planned.
+- `python -m goreport review <file.sgf>` reviews a shared game for both players, with no aliases needed.
+  - Each side is its own review (`<game id>-b`, `<game id>-w`).
+  - Games under 30 moves are not reviewed.
+  - A missing SGF rank is estimated from the moves with KataGo's human-style model (`goreport/strength.py`).
+    - Shown in the report as "played like about 14k to 11k", or "20k or weaker".
+    - One game is a small sample, so the estimate is a range.
 - Written notes still use the Claude Code CLI; an LLM harness with Ollama is planned.
 
 ## Local Development

@@ -8,6 +8,8 @@
   python -m goreport safety [id|filename ...] [--force]   # groups you left weak, scored by 20k playouts -> data/safety/
   python -m goreport sente [id|filename ...] [--force]    # answering moves that could wait, ignoring threats, ending in gote -> data/sente/
   python -m goreport game [id|filename ...] [--latest N] [--all] [--no-notes]   # single-game reports -> reports/games/
+  python -m goreport review <file.sgf> [--side B|W]   # a shared game reviewed for both players (or one side),
+                        # estimating a player's strength when the SGF has no rank; then the pipeline below
   python -m goreport run [id|filename ...] [--latest N] [--all] [--plan] [--until STEP] [--redo STEP ...] [--force]
                         # the per-game steps as a pipeline that only redoes what changed (see pipeline.py)
 """
@@ -221,6 +223,44 @@ def cmd_sente(cfg, queries: list[str], force: bool) -> None:
     run_sente(cfg, ROOT, games, force)
 
 
+def cmd_review(cfg, sgf_path: str, side: str | None, notes: bool) -> None:
+    """Review a shared game for both players (or one side): no aliases needed, ranks estimated when missing."""
+    from .ingest import MIN_MOVES_SHARED, load_side
+    from .katago import Engine
+    from .strength import estimate
+
+    path = Path(sgf_path).expanduser()
+    colors = [side.upper()] if side else ["B", "W"]
+    sides = [load_side(path, c) for c in colors]
+    if len(sides[0]["moves"]) < MIN_MOVES_SHARED:
+        print(f"Only {len(sides[0]['moves'])} moves; games under {MIN_MOVES_SHARED} moves are not reviewed.")
+        return
+    k = cfg["katago"]
+    human = (ROOT / k["human_model"]) if k.get("human_model") else None
+    missing = [g for g in sides if not g["me"]["rank"]]
+    if missing and human and human.exists():
+        # the human model as the main model: one network evaluation per position, many positions per GPU batch
+        engine = Engine(k["binary"], Path(k["config"]), human, 1, threads=128, search_threads=1)
+        try:
+            for g in missing:
+                est = estimate(engine, g, g["me"]["color"], k["rules"], human_main=True)
+                if est:
+                    g["me"].update(rank=est["rank"], rank_source="estimated", rank_label=est["label"],
+                                   rank_scores=est["scores"])
+        finally:
+            engine.close()
+    default = cfg.get("player", {}).get("default_rank", "20k")
+    for g in sides:
+        if not g["me"]["rank"]:
+            g["me"].update(rank=default, rank_source="assumed")
+        name = g["me"]["name"] or ("Black" if g["me"]["color"] == "B" else "White")
+        how = {"sgf": "from the SGF", "estimated": f"estimated: {g['me'].get('rank_label')}",
+               "assumed": "assumed"}[g["me"]["rank_source"]]
+        print(f"  {name} ({g['me']['color']}): {g['me']['rank']} ({how})")
+        write_json(data_dir(cfg) / "games" / f"{g['game_id']}.json", g)
+    cmd_run(cfg, [g["game_id"] for g in sides], None, False, notes, False, None, [], False)
+
+
 def cmd_run(cfg, queries: list[str], latest: int | None, every: bool, notes: bool, plan: bool,
             until: str | None, redo: list[str], force: bool) -> None:
     from .pipeline import ALIASES, LLM_STEPS, STEPS, Ctx, goreport_steps, run_pipeline
@@ -259,7 +299,7 @@ def cmd_run(cfg, queries: list[str], latest: int | None, every: bool, notes: boo
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="goreport")
-    ap.add_argument("command", choices=["ingest", "analyze", "derive", "deep", "patterns", "safety", "sente", "game",
+    ap.add_argument("command", choices=["ingest", "analyze", "derive", "deep", "patterns", "safety", "sente", "game", "review",
                                         "run"])
     ap.add_argument("games", nargs="*", help="game: game ids or parts of filenames")
     ap.add_argument("--latest", type=int, help="game: your N most recent games (default 1)")
@@ -268,6 +308,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--no-notes", "--no-write", dest="no_notes", action="store_true",
                     help="game: don't ask Claude for new explanations")
     ap.add_argument("--force", action="store_true", help="re-analyse games already analysed")
+    ap.add_argument("--side", choices=["B", "W", "b", "w"], help="review: only this player's side")
     ap.add_argument("--only", help="analyse only games whose filename contains this text")
     ap.add_argument("--plan", action="store_true", help="run: show which steps would run and why, run nothing")
     ap.add_argument("--until", help="run: stop after this step (e.g. sente: engine work only, no LLM)")
@@ -290,6 +331,10 @@ def main(argv: list[str] | None = None) -> None:
         cmd_sente(cfg, a.games, a.force)
     if a.command == "game":
         cmd_game(cfg, a.games, a.latest, a.every, not a.no_notes, a.perspective)
+    if a.command == "review":
+        if len(a.games) != 1:
+            ap.error("review takes exactly one SGF file")
+        cmd_review(cfg, a.games[0], a.side, not a.no_notes)
     if a.command == "run":
         cmd_run(cfg, a.games, a.latest, a.every, not a.no_notes, a.plan, a.until, a.redo, a.force)
 
