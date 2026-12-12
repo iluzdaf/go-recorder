@@ -10,7 +10,7 @@ from typing import Any
 from .ingest import rank_to_number
 from .katago import Engine
 
-ANALYSIS_SCHEMA_VERSION = 1
+ANALYSIS_SCHEMA_VERSION = 2   # 2: keeps the ownership map (later steps reuse it instead of asking again)
 KATAGO_RULES = {"japanese", "chinese", "korean", "aga", "new-zealand", "tromp-taylor"}
 TOP_N = 5
 
@@ -85,6 +85,7 @@ def compact(resp: dict[str, Any], game: dict[str, Any], human_policy: list[float
         "score_lead_b": round(root.get("scoreLead", 0.0), 2),
         "visits": root.get("visits"),
         "settled_fraction": _settled_fraction(resp.get("ownership")),
+        "ownership": [round(v, 3) for v in resp.get("ownership") or []],
         "top_moves": [
             {
                 "move": m["move"],

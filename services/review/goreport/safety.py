@@ -39,13 +39,13 @@ from .board import COLS, gtp_to_rc, replay
 from .coach import chains
 from .playouts import Position, ask, evaluate, gtp_to_idx, play_out
 
-SAFETY_SCHEMA_VERSION = 4
+SAFETY_SCHEMA_VERSION = 5
 OWN_VISITS = 40          # ownership pass
 EVAL_VISITS = 40         # scoring the end of each playout
 LINE_VISITS = 200        # the attack line and the safe line
 ROUND = 8                # playouts per position (after your move, after the safe move) in each round
 MAX_PLAYOUTS = 48        # per position: a spot stops early once its answer is clear (see decided)
-Z = 1.0                  # how sure "clear" is, in standard errors
+Z = 2.0                  # how sure "clear" is, in standard errors
 DEPTH = 30               # moves per playout
 MAX_SCREENED = 14        # positions per game that get playouts
 MIN_STONES = 3           # smaller groups are left out
@@ -380,11 +380,15 @@ def decided(kind: str, dies_after_move: float, dies_after_safe: float, n: int) -
     The question is whether the death rates clear the bar the moment needs: for a weak group, the group must die at
     least MIN_EXTRA_DEATHS more often after your move than after the safe move (the other way round for a missed
     attack); for an overcautious move, the group must die at most CAUTIOUS_SAFE after the move elsewhere. A spot is
-    decided once its rate sits more than Z standard errors from that bar, or at MAX_PLAYOUTS. The standard error uses
+    decided once its rate sits more than Z standard errors from that bar, or at MAX_PLAYOUTS, or (weak groups and
+    attacks) when nothing died either way in the first round. The standard error uses
     (deaths + 0.5) / (n + 1), so a spot where nothing ever dies isn't taken as certain after a handful of playouts.
     """
     if n >= MAX_PLAYOUTS:
         return True
+    if dies_after_move == 0 and dies_after_safe == 0 and kind != "overcautious":
+        return True   # nothing died either way in a whole round: no weak group or attack to show
+
     sm = lambda p: (p * n + 0.5) / (n + 1)  # noqa: E731
     var = lambda p: sm(p) * (1 - sm(p)) / n  # noqa: E731
     if kind == "overcautious":
@@ -405,7 +409,9 @@ def run_safety_game(engine, game: dict[str, Any], rows: list[dict[str, Any]], an
     rules = rules if rules in KATAGO_RULES else rules_default
     rank = human_profile(game["me"]["rank"]) or "rank_20k"
     t0 = time.time()
-    own = ownership_pass(engine, game, rules)
+    # the first pass's ownership (100 visits) when it has it; older analyses without it get a pass of their own
+    own = ({str(p["turn"]): p["ownership"] for p in analysis["positions"]}
+           if all(p.get("ownership") for p in analysis["positions"]) else ownership_pass(engine, game, rules))
     pos = {p["turn"]: p for p in analysis["positions"]}
     by_move = {r["move_number"]: r for r in rows}
     cands = screen(game, rows, own)
