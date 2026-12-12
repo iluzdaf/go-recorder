@@ -1,19 +1,13 @@
-"""Board replay and position keys.
-
-Each position gets two keys:
-  exact      sha1 of (size, stones, side to move), 16 hex chars
-  canonical  the same, minimised over the 8 board symmetries, so a joseki seen in
-             any corner (or mirrored) matches. Use this to join commentary to positions.
-"""
+"""Board replay: the stones on the board after each move, captures removed."""
 
 from __future__ import annotations
 
-import hashlib
 from typing import Any
 
 from sgfmill import boards
 
 COLS = "ABCDEFGHJKLMNOPQRST"
+FAR = 5   # Chebyshev distance from the opponent's last move that counts as playing elsewhere (as Kifu-Sensei's tenuki)
 
 
 def gtp_to_rc(v: str) -> tuple[int, int] | None:
@@ -22,33 +16,19 @@ def gtp_to_rc(v: str) -> tuple[int, int] | None:
     return int(v[1:]) - 1, COLS.index(v[0].upper())
 
 
-def _grid(board: boards.Board, size: int) -> list[list[str]]:
-    return [[(board.get(r, c) or ".")[0] for c in range(size)] for r in range(size)]
+def _xy(v: str | None) -> tuple[int, int] | None:
+    """GTP vertex -> (column index, row number), or None for a pass."""
+    if not v or v.lower() == "pass":
+        return None
+    return COLS.index(v[0].upper()), int(v[1:])
 
 
-def _symmetries(g: list[list[str]]):
-    n = len(g)
-    for k in range(4):
-        for flip in (False, True):
-            out = g
-            for _ in range(k):
-                out = [[out[n - 1 - c][r] for c in range(n)] for r in range(n)]
-            if flip:
-                out = [row[::-1] for row in out]
-            yield out
-
-
-def _key(size: int, grid: list[list[str]], to_play: str) -> str:
-    s = f"{size}|{to_play}|" + "".join("".join(row) for row in grid)
-    return hashlib.sha1(s.encode()).hexdigest()[:16]
-
-
-def position_key(board: boards.Board, size: int, to_play: str) -> dict[str, str]:
-    g = _grid(board, size)
-    return {
-        "exact": _key(size, g, to_play),
-        "canonical": min(_key(size, s, to_play) for s in _symmetries(g)),
-    }
+def _dist(a: str | None, b: str | None) -> int | None:
+    """Chebyshev distance between two GTP vertices, or None if either is a pass."""
+    pa, pb = _xy(a), _xy(b)
+    if not pa or not pb:
+        return None
+    return max(abs(pa[0] - pb[0]), abs(pa[1] - pb[1]))
 
 
 def replay(size: int, setup: dict[str, list[str]], moves: list[dict[str, Any]]):
@@ -69,7 +49,3 @@ def replay(size: int, setup: dict[str, list[str]], moves: list[dict[str, Any]]):
                 pass  # illegal/occupied point in a hand-recorded game: keep going
         nxt = moves[i + 1]["color"] if i + 1 < len(moves) else ("W" if m["color"] == "B" else "B")
         yield board, nxt
-
-
-def position_hashes(size: int, setup: dict[str, list[str]], moves: list[dict[str, Any]]) -> list[dict[str, str]]:
-    return [position_key(b, size, tp) for b, tp in replay(size, setup, moves)]

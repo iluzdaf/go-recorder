@@ -1,4 +1,4 @@
-"""goreport: SGF kifus -> KataGo analysis -> report card.
+"""goreport: SGF kifus -> KataGo analysis -> game reviews.
 
   python -m goreport ingest     # SGFs -> data/games/*.json
   python -m goreport analyze    # KataGo -> data/analysis/*.json (skips games already analysed)
@@ -7,14 +7,11 @@
   python -m goreport patterns   # Kifu-Sensei detectors -> data/derived/patterns.jsonl
   python -m goreport safety [id|filename ...] [--force]   # groups you left weak, scored by 20k playouts -> data/safety/
   python -m goreport sente [id|filename ...] [--force]    # answering moves that could wait, ignoring threats, ending in gote -> data/sente/
-  python -m goreport coach      # checked facts for explaining your costliest mistakes -> data/derived/coach_facts.json
-  python -m goreport report     # -> reports/report-card.html
   python -m goreport game [id|filename ...] [--latest N] [--all] [--no-notes]   # single-game reports -> reports/games/
   python -m goreport review <file.sgf> [--side B|W]   # a shared game reviewed for both players (or one side),
                         # estimating a player's strength when the SGF has no rank; then the pipeline below
   python -m goreport run [id|filename ...] [--latest N] [--all] [--plan] [--until STEP] [--redo STEP ...] [--force]
                         # the per-game steps as a pipeline that only redoes what changed (see pipeline.py)
-  python -m goreport all
 """
 
 from __future__ import annotations
@@ -148,24 +145,6 @@ def cmd_patterns(cfg) -> None:
     from .patterns import run_patterns
 
     run_patterns(data_dir(cfg), load_games(cfg))
-
-
-def cmd_coach(cfg) -> None:
-    from .coach import run_coach
-    from .coach_writer import claude_cli, write_notes
-
-    c = cfg.get("coach", {})
-    facts_path = run_coach(data_dir(cfg), load_games(cfg), c.get("mistakes", 8))
-    facts = read_json(facts_path)
-    print(f"Coach facts for {len(facts)} confirmed mistakes written to {facts_path.relative_to(ROOT)}")
-    try:
-        runner = claude_cli(c.get("model"))
-        notes = write_notes(facts, data_dir(cfg) / "derived" / "coach_notes.json", runner,
-                            f"Claude ({c.get('model') or 'default model'}) via the pipeline")
-        print(f"{len(notes)} explanations ready")
-    except Exception as e:  # noqa: BLE001
-        print(f"Couldn't write explanations: {e}\n  Existing explanations are kept. If this is a login problem, run `claude` "
-              "in a terminal, sign in with /login, then run `python -m goreport coach` again.")
 
 
 def cmd_derive(cfg) -> None:
@@ -317,17 +296,10 @@ def cmd_run(cfg, queries: list[str], latest: int | None, every: bool, notes: boo
         print("Everything is up to date.")
 
 
-def cmd_report(cfg) -> None:
-    from .report import build_report
-
-    path = build_report(cfg, ROOT, load_games(cfg))
-    print(f"Report written to {path}")
-
-
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="goreport")
-    ap.add_argument("command", choices=["ingest", "analyze", "derive", "deep", "patterns", "safety", "sente", "coach", "report", "game", "review",
-                                        "run", "all"])
+    ap.add_argument("command", choices=["ingest", "analyze", "derive", "deep", "patterns", "safety", "sente", "game", "review",
+                                        "run"])
     ap.add_argument("games", nargs="*", help="game: game ids or parts of filenames")
     ap.add_argument("--latest", type=int, help="game: your N most recent games (default 1)")
     ap.add_argument("--all", dest="every", action="store_true", help="game: every game")
@@ -342,24 +314,20 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--redo", action="append", default=[], help="run: redo this step even if up to date (repeatable)")
     a = ap.parse_args(argv)
     cfg = load_config()
-    if a.command in ("ingest", "all"):
+    if a.command == "ingest":
         cmd_ingest(cfg)
-    if a.command in ("analyze", "all"):
+    if a.command == "analyze":
         cmd_analyze(cfg, a.force, a.only)
-    if a.command in ("derive", "all"):
+    if a.command == "derive":
         cmd_derive(cfg)
-    if a.command in ("deep", "all"):
+    if a.command == "deep":
         cmd_deep(cfg)
-    if a.command in ("patterns", "all"):
+    if a.command == "patterns":
         cmd_patterns(cfg)
     if a.command == "safety":
         cmd_safety(cfg, a.games, a.force)
     if a.command == "sente":
         cmd_sente(cfg, a.games, a.force)
-    if a.command in ("coach", "all"):
-        cmd_coach(cfg)
-    if a.command in ("report", "all"):
-        cmd_report(cfg)
     if a.command == "game":
         cmd_game(cfg, a.games, a.latest, a.every, not a.no_notes, a.perspective)
     if a.command == "review":

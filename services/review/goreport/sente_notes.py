@@ -143,7 +143,7 @@ CAPTION = {
 
 def sente_card(f: dict[str, Any], n: dict[str, Any] | None, moment: dict[str, Any], game: dict[str, Any]) -> str:
     from .coach import check_note, group_points
-    from .report_coach import _board_at, draw
+    from .note_cards import _board_at, draw
 
     board = _board_at(game, f["move_number"])
     opp = "W" if f["you"] == "B" else "B"

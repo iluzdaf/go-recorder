@@ -269,19 +269,6 @@ def costliest(rows: list[dict[str, Any]], n: int = 20) -> list[dict[str, Any]]:
     return out
 
 
-def run_coach(data: Path, games: list[dict[str, Any]], n: int = 8) -> Path:
-    rows = [json.loads(line) for line in (data / "derived" / "moves.jsonl").open()]
-    pats = {(p["game_id"], p["move_number"]): p for p in map(json.loads, (data / "derived" / "patterns.jsonl").open())}
-    pool = costliest(rows, 3 * n)
-    facts = coach_facts(rows, pats, {g["game_id"]: g for g in games}, pool, data / "deep")
-    # keep only mistakes the 200-visit re-check confirms (at least 60% of the first estimate)
-    facts = [f for f in facts if f["confirmed_loss_200_visits"] is not None
-             and f["confirmed_loss_200_visits"] >= 0.6 * f["point_loss"]][:n]
-    out = data / "derived" / "coach_facts.json"
-    out.write_text(json.dumps(facts, ensure_ascii=False, indent=1))
-    return out
-
-
 # ---------- what each move of a drawn line does ----------------------------------------
 
 def ks_board_before(game: dict[str, Any], move_number: int):

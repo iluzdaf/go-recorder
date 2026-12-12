@@ -10,7 +10,7 @@ A threat of SENTE points or more means the opponent has to answer; under CALM it
 
 Three kinds of moment, each needing 2+ points lost on KataGo's count:
 - answered: the opponent's move didn't threaten much, you answered right next to it (within ANSWER lines) anyway, and the
-  better move was elsewhere (FAR lines or more away, as the style slider's "plays elsewhere"). You followed them and they kept the initiative. (Same distance as the style slider: report_style.FAR.)
+  better move was elsewhere (FAR lines or more away, the same distance used for "playing elsewhere"). You followed them and they kept the initiative. (board.FAR.)
 - ignored: the opponent's move threatened something, you played elsewhere, and the better move was to answer it.
 - gote: you played a move nothing had to answer (they took the next big point), while the better move was sente:
   it threatened something, so they would have had to answer and you'd have played the next big point.
@@ -28,7 +28,7 @@ from typing import Any
 
 from .analyze import KATAGO_RULES
 from .playouts import Position, ask
-from .report_style import FAR, _dist
+from .board import FAR, _dist
 
 SENTE_SCHEMA_VERSION = 1
 VISITS = 100        # per threat test search
@@ -50,8 +50,7 @@ KIND_TITLE = {
 
 
 def _around(v: str, size: int) -> list[str]:
-    from .board import COLS
-    from .report_style import _xy
+    from .board import COLS, _xy
     p = _xy(v)
     if not p:
         return []
