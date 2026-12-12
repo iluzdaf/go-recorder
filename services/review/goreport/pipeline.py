@@ -337,11 +337,11 @@ def _run_summary(ctx: Ctx, games: list[dict]) -> None:
 
 
 def _run_themes(ctx: Ctx, games: list[dict]) -> None:
-    from .coach_writer import claude_cli
+    from . import llm
     from .game_report import _game_patterns
     from .themes import SCHEMA, run_themes_game
     try:
-        runner = claude_cli(ctx.cfg.get("coach", {}).get("model"), schema=SCHEMA)
+        runner = llm.runner(ctx.cfg, schema=SCHEMA)
     except Exception as e:  # noqa: BLE001
         ctx.log(f"themes: {e}; skipped")
         return
@@ -356,6 +356,12 @@ def _run_themes(ctx: Ctx, games: list[dict]) -> None:
             run_themes_game(ctx.data, g, rows.get(gid, []), _game_patterns(ctx.data, gid), runner)
         if "couldn't" in "".join(tee.seen):   # picks so far stay cached; the step is tried again next run
             ctx.failed.add(("themes", gid))
+
+
+def _llm_settings(ctx: Ctx) -> dict:
+    """The model writing the text (not where it runs), so a new model rewrites the notes."""
+    from . import llm
+    return {"llm": llm.settings(ctx.cfg)["model"]}
 
 
 def _game_inputs(ctx: Ctx, g: dict) -> dict[str, str | None]:
@@ -408,17 +414,17 @@ def goreport_steps() -> list[Step]:
              run=_run_sente),
         Step("notes", True, ["game_report.py", "review_parts.py", "coach.py", "coach_writer.py", "safety_notes.py",
                              "sente_notes.py", "proverb.py", "themes.py", "reasons.py", "prompts"],
-             settings=lambda ctx: {"coach": ctx.cfg.get("coach", {})},
+             settings=_llm_settings,
              inputs=_explain_inputs,
              outputs=lambda ctx, g: [_derived(ctx, "notes", g)],
              run=_run_notes),
         Step("summary", True, ["game_report.py", "review_parts.py", "game_summary.py", "coach_writer.py", "prompts"],
-             settings=lambda ctx: {"coach": ctx.cfg.get("coach", {})},
+             settings=_llm_settings,
              inputs=lambda ctx, g: {**_explain_inputs(ctx, g), "notes": hash_file(_derived(ctx, "notes", g))},
              outputs=lambda ctx, g: [_derived(ctx, "summary", g)],
              run=_run_summary),
         Step("themes", True, ["themes.py", "reasons.py", "coach.py"],
-             settings=lambda ctx: {"coach": ctx.cfg.get("coach", {})},
+             settings=_llm_settings,
              inputs=lambda ctx, g: {"game": hash_file(_game_file(ctx, g)),
                                     "moves": ctx.slice_hash(_moves(ctx), g["game_id"]),
                                     "patterns": ctx.slice_hash(_patterns(ctx), g["game_id"]),

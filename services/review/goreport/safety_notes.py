@@ -1,8 +1,8 @@
-"""Explanations and cards for the "groups left weak" moments (safety.py), in the same style as the key moments:
-checked facts, a marked board, Claude writes, the same checks reject bad notes.
+"""Explanations for the "groups left weak" moments (safety.py), in the same style as the key moments:
+checked facts, the LLM writes, the same checks reject bad notes.
 
-Left board: the safe move and how it goes on. Right board: your move (ringed), the weak group shaded, its cutting
-points marked, and the attack that most often kills it at your level, numbered from 1.
+The app shows two boards: the safe move and how it goes on, and your move with the weak group shaded, its cutting
+points marked, and the attack that most often kills it at your level.
 """
 
 from __future__ import annotations
@@ -127,7 +127,8 @@ def group_facts(moment: dict[str, Any], rows: list[dict[str, Any]], pats: dict, 
 
 def ensure_group_notes(data: Path, game: dict[str, Any], rows: list[dict[str, Any]], moments: list[dict[str, Any]],
                        cfg: dict[str, Any], write: bool, small_loss: float, suffix: str = "") -> tuple[dict, dict]:
-    from .coach_writer import claude_cli, write_notes
+    from . import llm
+    from .coach_writer import write_notes
 
     gid = game["game_id"]
     pats = {}
@@ -151,10 +152,8 @@ def ensure_group_notes(data: Path, game: dict[str, Any], rows: list[dict[str, An
     path.parent.mkdir(parents=True, exist_ok=True)
     notes = {n["move_number"]: n for n in json.loads(path.read_text())} if path.exists() else {}
     if write and facts:
-        c = cfg.get("coach", {})
         try:
-            got = write_notes(facts, path, claude_cli(c.get("model")),
-                              f"Claude ({c.get('model') or 'default model'}) via the pipeline",
+            got = write_notes(facts, path, llm.runner(cfg), llm.author(cfg),
                               rules=GROUP_RULES_PLAIN if plain else GROUP_RULES)
             notes = {n["move_number"]: n for n in got}
         except Exception as e:  # noqa: BLE001

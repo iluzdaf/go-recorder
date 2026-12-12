@@ -1,7 +1,7 @@
 """A few plain sentences under the win-chance chart: how the game went, from checked facts.
 
 Facts are words, not numbers: who was ahead in each phase, where the lead changed hands, how each phase went
-compared with the opponent, the moves that cost the most and the habits they teach. Claude writes the summary;
+compared with the opponent, the moves that cost the most and the habits they teach. The LLM (llm.py) writes the summary;
 checks reject numbers other than move numbers, engine talk and coordinates that aren't in the facts.
 Cached in data/derived/game_summaries/<game_id>[-for-<name>].json, keyed by a hash of the facts and the rules.
 """
@@ -14,7 +14,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .coach_writer import COORD, ENGINE_TALK, STAT, claude_cli, level_words
+from . import llm
+from .coach_writer import COORD, ENGINE_TALK, STAT, level_words
 
 SCHEMA = {"type": "object", "properties": {"summary": {"type": "string",
           "description": "3 to 5 sentences, 50 to 110 words"}}, "required": ["summary"]}
@@ -142,7 +143,7 @@ def ensure_summary(data: Path, cfg: dict[str, Any], gid: str, facts: dict[str, A
     if not write:
         return old["summary"] if old else None
     try:
-        runner = claude_cli(cfg.get("coach", {}).get("model"), schema=SCHEMA)
+        runner = llm.runner(cfg, schema=SCHEMA)
         feedback = None
         for _ in range(3):
             p = f"{RULES.replace('{level}', level_words(facts.get('player_rank')))}\nFacts:\n{json.dumps(facts, ensure_ascii=False)}\n\nReturn the JSON object only."
@@ -151,7 +152,7 @@ def ensure_summary(data: Path, cfg: dict[str, Any], gid: str, facts: dict[str, A
             text = runner(p)["summary"].strip()
             errs = validate(text, facts)
             if not errs:
-                path.write_text(json.dumps({"summary": text, "hash": h, "facts": facts}, ensure_ascii=False, indent=1))
+                path.write_text(json.dumps({"summary": text, "hash": h, "author": llm.author(cfg), "facts": facts}, ensure_ascii=False, indent=1))
                 print("  summary: written")
                 return text
             feedback = "; ".join(errs)
