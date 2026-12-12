@@ -4,7 +4,9 @@
 
 - Reviews shared games: win-chance chart, move labels, accuracy, key moments, groups left weak, sente and gote, and short written notes.
 - Lives in `services/review/` as a Python package, `goreport`.
-- Planned as a cloud worker on Cloud Run with a GPU, started per shared game; not deployed yet.
+- Planned as a FastAPI service on Cloud Run with an L4 GPU, started per shared game; not deployed yet.
+  - `POST /review` (API key) and `GET /health`, same setup as the detection service.
+  - Deploy will mirror `deploy-detection.yml`: pytest, `gcloud run deploy --source`, secrets from Secret Manager, health check.
 
 ## Boundary
 
