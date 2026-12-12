@@ -58,6 +58,12 @@
   - Ollama, copied from the `ollama/ollama` image without its CUDA 13 libraries, and the note model pulled into the image so a cold start
     doesn't download it. `--build-arg LLM_MODEL=` builds without it.
   - `docker-start.sh` starts Ollama, then the API on `$PORT`.
+- Measured on Cloud Run, L4, asia-southeast1, 8 vCPU and 32 GiB, 12 Dec 2026 (145-move game, both sides, with notes):
+  - Image 11.6 GB compressed with qwen3:14b; Cloud Build took 16 minutes.
+  - Cold start to a healthy `/health`: 20 s.
+  - Review: 9.4 min. KataGo's first pass 16 s, the other engine steps about 1 min, notes about 5.7 min, summaries about 1.5 min.
+  - GPU services keep the instance (and its bill) running while idle until Cloud Run scales it down, about 15 min here,
+    so the worker should be a Cloud Run job that exits when the review is done.
 
 ## Local Development
 
