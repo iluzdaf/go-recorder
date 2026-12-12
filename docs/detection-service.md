@@ -76,11 +76,12 @@
 ## Local Development
 
 - Run from `services/detection/`.
-- `python3 -m venv .venv`
-- `.venv/bin/python -m pip install -r requirements-dev.txt`
-- `.venv/bin/python -m pytest`
+- Managed with uv: `pyproject.toml` lists the packages, `uv.lock` pins them, `.python-version` pins Python 3.14.
+  - The Dockerfile uses the same Python (`python:3.14-slim`) and installs from `uv.lock` with `uv sync --locked --no-dev`; change both together.
+- `uv sync` installs Python 3.14 and the packages into `.venv`; uv uses only its own Python, never a system or conda one.
+- `uv run pytest`
   - Runs the suite against deterministic synthetic board images.
-- `.venv/bin/python -m uvicorn app.main:app --reload`
+- `uv run uvicorn app.main:app --reload`
   - Serves locally; auth is off unless `DETECTION_API_KEY` is set.
 
 ## Deploy To Cloud Run
