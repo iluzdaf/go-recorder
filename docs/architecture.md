@@ -183,9 +183,18 @@
 ## Game Review Service
 
 - `services/review/`
-  - Python package `goreport`: KataGo-based game review pipeline.
-  - Separate backend boundary like the detection service; not wired into the app yet.
-  - See `docs/review-service.md`.
+  - Python package `goreport`: KataGo-based game review pipeline (analysis, move labels, key moments, group safety, sente and gote, written notes).
+  - Planned as a FastAPI service on Cloud Run with an L4 GPU, deployed separately like the detection service.
+  - Separate from the detection service: needs a GPU and runs for minutes in the background, while detection answers in seconds on a CPU.
+  - Scales to zero: an instance starts per review and stops when idle.
+  - A new backend boundary; not part of the Next.js app. Not deployed or wired into the app yet.
+- Planned contract:
+  - `POST /review` takes a shared game id, behind an API key like detection.
+  - Runs the pipeline steps and writes each part of the review as it finishes, so the shared page fills in step by step.
+  - `GET /health` for readiness probes and the post-deploy check.
+  - A queue sends one game per request; a monthly budget caps how many games are reviewed.
+- Today: the pipeline runs from the command line (`python -m goreport review <file.sgf>`); the FastAPI layer comes with the container.
+- See `docs/review-service.md` for status, local development, CI and licences.
 
 ## Copy And Changelog
 
