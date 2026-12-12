@@ -50,3 +50,13 @@ def test_page_name_without_a_date_has_no_none():
     from goreport.game_report import page_name
     g = {"date": None, "game_id": "abc-b", "me": {"color": "B"}, "players": {"B": {"name": "Alice"}, "W": {"name": "Bob"}}}
     assert page_name(g) == "bob-abc-b.html"
+
+
+def test_notes_are_pitched_at_the_players_level():
+    from goreport.coach_writer import RULES, level_words, prompt_for
+    from goreport.game_summary import RULES as SUMMARY_RULES
+    assert level_words("14k") == "a 14 kyu" and level_words("2d") == "a 2 dan" and level_words("8k") == "an 8 kyu" and level_words(None) == "a beginner"
+    assert "{level}" in RULES and "{level}" in SUMMARY_RULES and "22 kyu" not in RULES
+    fact = {"you": "B", "board": ".", "player_rank": "11k"}
+    p = prompt_for(fact, [])
+    assert "writing for an 11 kyu player" in p and "{level}" not in p
