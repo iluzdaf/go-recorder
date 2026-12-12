@@ -280,7 +280,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--latest", type=int, help="run: your N most recent games (default 1)")
     ap.add_argument("--all", dest="every", action="store_true", help="run: every game")
     ap.add_argument("--no-notes", "--no-write", dest="no_notes", action="store_true",
-                    help="run/review: don't ask Claude for new explanations")
+                    help="run/review: don't ask the LLM for new explanations")
     ap.add_argument("--force", action="store_true", help="re-analyse games already analysed")
     ap.add_argument("--side", choices=["B", "W", "b", "w"], help="review: only this player's side")
     ap.add_argument("--only", help="analyse only games whose filename contains this text")

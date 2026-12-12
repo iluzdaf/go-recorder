@@ -19,7 +19,8 @@ human_model = "models/b18c384nbt-humanv0.bin.gz"
 visits = 100
 rules = "japanese"
 
-[coach]
-# Explanations for your costliest mistakes, written by Claude from checked facts (needs `claude` logged in).
-mistakes = 10
-model = "opus"
+[llm]
+# Notes, summary and themes are written by an open model through Ollama (goreport/llm.py), from checked facts.
+# GOREPORT_LLM_MODEL and OLLAMA_HOST in the environment win over these.
+model = "gemma4:12b"
+host = "http://localhost:11434"

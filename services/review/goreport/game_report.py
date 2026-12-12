@@ -144,9 +144,10 @@ def biggest_by_phase(mine: list[dict[str, Any]]) -> dict[str, dict[str, Any] | N
 
 def ensure_notes(data: Path, game: dict[str, Any], rows: list[dict[str, Any]], key_rows: list[dict[str, Any]],
                  cfg: dict[str, Any], write: bool, suffix: str = "") -> tuple[dict, dict]:
-    """Checked facts for each key moment (needs the deep pass); explanations written by Claude if `write`."""
+    """Checked facts for each key moment (needs the deep pass); explanations written by the LLM (llm.py) if `write`."""
     from .coach import coach_facts
-    from .coach_writer import claude_cli, write_notes
+    from . import llm
+    from .coach_writer import write_notes
 
     gid = game["game_id"]
     pats_path = data / "derived" / "patterns.jsonl"
@@ -171,10 +172,8 @@ def ensure_notes(data: Path, game: dict[str, Any], rows: list[dict[str, Any]], k
         notes_path.write_text("[]")
     notes = {n["move_number"]: n for n in json.loads(notes_path.read_text())}
     if write and usable:
-        c = cfg.get("coach", {})
         try:
-            runner = claude_cli(c.get("model"))
-            got = write_notes(usable, notes_path, runner, f"Claude ({c.get('model') or 'default model'}) via the pipeline")
+            got = write_notes(usable, notes_path, llm.runner(cfg), llm.author(cfg))
             notes = {n["move_number"]: n for n in got}
         except Exception as e:  # noqa: BLE001
             print(f"  couldn't write explanations ({e}); showing the ones already cached")

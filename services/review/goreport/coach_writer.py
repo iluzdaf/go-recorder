@@ -1,6 +1,5 @@
-"""Write position explanations with Claude, from checked facts only, and refuse any that fail the checks.
+"""Write position explanations with the LLM (llm.py), from checked facts only, and refuse any that fail the checks.
 
-Uses the Claude Code CLI (`claude -p`) with tools disabled, so it runs on your own Claude login and needs no API key.
 Notes are cached in data/derived/coach_notes.json by (game_id, move_number) and the facts' hash: a note is only
 rewritten when its facts change. Hand-edited notes are kept as long as their facts don't change.
 """
@@ -10,11 +9,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import shutil
-import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
+from .board import COLS
 from .coach import check_note, check_numbers, stones_on_boards
 
 SCHEMA = {
@@ -179,58 +177,64 @@ def validate(note: dict[str, Any], fact: dict[str, Any]) -> list[str]:
     return errs
 
 
-def claude_cli(model: str | None = None, schema: dict[str, Any] | None = None) -> Callable[[str], dict[str, Any]]:
-    exe = shutil.which("claude")
-    if not exe:
-        raise RuntimeError("the Claude Code CLI (claude) isn't installed")
-
-    def run(prompt: str) -> dict[str, Any]:
-        cmd = [exe, "-p", "--tools", "", "--no-session-persistence", "--output-format", "json",
-               "--json-schema", json.dumps(schema or SCHEMA)]
-        if model:
-            cmd += ["--model", model]
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=600)
-        try:
-            out = json.loads(r.stdout)
-        except json.JSONDecodeError as e:
-            raise RuntimeError(f"claude returned no JSON: {r.stderr[-300:] or r.stdout[-300:]}") from e
-        if out.get("is_error"):
-            raise RuntimeError(f"claude failed: {out.get('result')}")
-        so = out.get("structured_output")
-        if isinstance(so, dict):
-            return so
-        res = out.get("result", "")
-        res = res[res.find("{"): res.rfind("}") + 1]
-        return json.loads(res)
-
-    return run
-
-
 def write_notes(facts: list[dict[str, Any]], notes_path: Path, runner: Callable[[str], dict[str, Any]],
                 author: str, tries: int = 3, log=print, rules: str = RULES) -> list[dict[str, Any]]:
     old = json.loads(notes_path.read_text()) if notes_path.exists() else []
     by_key = {(n["game_id"], n["move_number"]): n for n in old}
     examples = json.loads((Path(__file__).parent / "prompts" / "coach_examples.json").read_text())
     out = []
-    for f in facts:
-        key = (f["game_id"], f["move_number"])
-        h = facts_hash(f, rules)
-        n = by_key.get(key)
-        if n and n.get("facts_hash") in (None, h) and not validate(n, f):
-            out.append({**n, "facts_hash": h})
-            continue
-        feedback, note = None, None
-        for _ in range(tries):
-            cand = runner(prompt_for(f, examples, feedback, rules))
-            errs = validate(cand, f)
-            if not errs:
-                note = cand
-                break
-            feedback = "; ".join(errs)
-        if note is None:
-            log(f"  move {f['move_number']} ({f['game_id']}): no explanation passed the checks ({feedback}); skipped")
-            continue
-        log(f"  move {f['move_number']} ({f['game_id']}): written")
-        out.append({"game_id": f["game_id"], "move_number": f["move_number"], **note, "facts_hash": h, "author": author})
+    try:
+        for f in facts:
+            key = (f["game_id"], f["move_number"])
+            h = facts_hash(f, rules)
+            n = by_key.get(key)
+            if n and n.get("facts_hash") in (None, h) and not (malformed(n, f) or validate(n, f)):
+                out.append({**n, "facts_hash": h})
+                continue
+            feedback, note = None, None
+            for _ in range(tries):
+                cand = runner(prompt_for(f, examples, feedback, rules))
+                errs = malformed(cand, f) or validate(cand, f)
+                if not errs:
+                    note = cand
+                    break
+                feedback = "; ".join(errs)
+            if note is None:
+                log(f"  move {f['move_number']} ({f['game_id']}): no explanation passed the checks ({feedback}); skipped")
+                continue
+            log(f"  move {f['move_number']} ({f['game_id']}): written")
+            out.append({"game_id": f["game_id"], "move_number": f["move_number"], **note, "facts_hash": h, "author": author})
+    except Exception:
+        # the LLM went away part way: keep what was written, and the old notes not reached yet, then report it
+        done = {(n["game_id"], n["move_number"]) for n in out}
+        out += [n for k, n in by_key.items() if k not in done and k in {(f["game_id"], f["move_number"]) for f in facts}]
+        notes_path.write_text(json.dumps(out, ensure_ascii=False, indent=1))
+        raise
     notes_path.write_text(json.dumps(out, ensure_ascii=False, indent=1))
     return out
+
+
+POINT = re.compile(r"^[A-HJ-T](1[0-9]|[1-9])$")
+
+
+def malformed(note: dict[str, Any], fact: dict[str, Any]) -> list[str]:
+    """What a model can get wrong in the answer's shape, despite the schema: checked before validate(), which assumes
+    a well-formed note."""
+    errs = []
+    for k in ("lesson", "text"):
+        if not isinstance(note.get(k), str):
+            errs.append(f"{k} must be text")
+    for k, line in (("best_len", "best_line"), ("punish_len", "punish_line")):
+        v = note.get(k)
+        if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= len(fact[line]):
+            errs.append(f"{k} must be a whole number from 0 to {len(fact[line])}")
+    for k in ("extra_marks", "group_stones"):
+        v = note.get(k, [])
+        if not isinstance(v, list):
+            errs.append(f"{k} must be a list of points")
+            continue
+        bad = [p for p in v if not isinstance(p, str) or not POINT.match(p)
+               or int(p[1:]) > fact["size"] or COLS.index(p[0]) >= fact["size"]]
+        if bad:
+            errs.append(f"{k} must hold board points like D4 only, not: " + ", ".join(map(str, bad)))
+    return errs
