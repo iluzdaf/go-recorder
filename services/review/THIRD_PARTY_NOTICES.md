@@ -53,3 +53,13 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Included in the container image
+
+The image (`Dockerfile`) downloads these at build time; none are stored in this repository.
+
+- KataGo engine (MIT), https://github.com/lightvector/KataGo: the CUDA build from its releases.
+- Ollama (MIT), https://github.com/ollama/ollama: copied from the `ollama/ollama` image, with the licences it ships in
+  `/usr/lib/ollama`.
+- Qwen3 14B (Apache 2.0), https://huggingface.co/Qwen/Qwen3-14B: the model that writes the notes, pulled with Ollama.
+- NVIDIA CUDA and cuDNN runtime, from the `nvidia/cuda` base image, under the NVIDIA licences shipped in that image.

@@ -3,14 +3,18 @@
 - Turns a shared Go game into a review: KataGo analysis, move labels, key moments, group safety, sente and gote, and short written notes.
 - The engine is `goreport`, a step pipeline (analyze, derive, deep, patterns, safety, sente, notes, summary, themes).
 - The review comes out as small data files for the app, one per part (`goreport/review_parts.py`); the app draws the boards and charts.
-- Not deployed yet. See `docs/review-service.md` for status and the plan.
+- Runs as a FastAPI service (`app/`): `POST /review` and `GET /health`. Not deployed yet. See `docs/review-service.md`.
 
 ## Local Development
 
 - Python and the packages are managed with [uv](https://docs.astral.sh/uv/): `pyproject.toml` and `uv.lock`.
 - `uv sync` (uv installs Python 3.14 itself, the same version as the detection service; a system or conda Python is never used)
 - `uv run pytest`
-- Running the pipeline needs KataGo, its networks and a `config.toml` (copy `config.example.toml`).
+- Running a review needs KataGo, its two networks and Ollama with the note model. Settings come from environment
+  variables, listed in `goreport/settings.py`; put yours in a gitignored `.env` and run
+  `uv run --env-file .env python -m goreport review <file.sgf>`.
+- The API: `uv run --env-file .env uvicorn app.main:app --port 8080`.
+- The container: `docker build -t review .` (add `--build-arg LLM_MODEL=` to leave the note model out).
 
 ## Licences
 

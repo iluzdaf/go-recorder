@@ -4,15 +4,19 @@
 
 - Reviews shared games: win-chance chart, move labels, accuracy, key moments, groups left weak, sente and gote, and short written notes.
 - Lives in `services/review/` as a Python package, `goreport`.
-- Planned as a FastAPI service on Cloud Run with an L4 GPU, started per shared game; not deployed yet.
-  - `POST /review` (API key) and `GET /health`, same setup as the detection service.
-  - Deploy will mirror `deploy-detection.yml`: pytest, `gcloud run deploy --source`, secrets from Secret Manager, health check.
+- A FastAPI service (`services/review/app/`), built as one container image for Cloud Run with an L4 GPU; not deployed yet.
+  - `GET /health`: 200 when KataGo's files are in place, else 503 naming what is missing.
+  - `POST /review` with `{"sgf": "...", "side": "B" | "W" | null, "notes": true}`: reviews both players (or one side)
+    and returns each side's parts. Needs `X-API-Key` when `REVIEW_API_KEY` is set, like the detection service.
+  - One review at a time per instance; a review takes minutes and the caller waits. Writing parts to Firestore as
+    each step finishes comes with the queue (phase 2).
+  - Deploy will mirror `deploy-detection.yml`, and needs a GPU quota first.
 
 ## Boundary
 
 - A separate backend boundary, like the detection service; not part of the Next.js app.
 - Runs KataGo and its networks, downloaded at build time and never committed.
-- Holds no personal data: no player aliases, kifu folders or reports are committed (`config.toml`, `data/`, `reports/` and `models/` are gitignored).
+- Holds no personal data: no player names, kifu folders or reports are committed (`.env`, `data/`, `reports/` and `models/` are gitignored).
 - Writing style comes only from the service's own rules (`goreport/coach_writer.py`) and `goreport/prompts/voice.md`.
   - Do not add commentary or review text that is only licensed for personal use.
 
@@ -39,20 +43,37 @@
   - Both sides share one KataGo search; each side only adds a policy-only pass at its own rank.
   - Group safety stops playing out a spot once its answer is clear (`safety.decided`), and runs both sides at once.
   - Playout moves use a second engine with the human model as its main model: one network evaluation per move.
-- Written notes still use the Claude Code CLI; an LLM harness with Ollama is planned.
+- Written notes and the summary come from a local model through Ollama (`goreport/llm.py`, default `qwen3:14b`).
+  - Each note is checked against the engine's facts; a note that fails is left out.
+- Settings come from environment variables (`goreport/settings.py`); there is no config file.
+
+## Container
+
+- `services/review/Dockerfile`, on `nvidia/cuda` 12.2 with cuDNN 8: Cloud Run's L4 driver is 535 (CUDA 12.2), so nothing newer.
+  - Python 3.14 and the locked packages with uv, as locally.
+  - KataGo's CUDA build and both networks, downloaded at build time and checked by SHA-256.
+    - The release binary is an AppImage, which needs FUSE; a build stage unpacks it, and its bundled libraries go in `/opt/katago/lib`.
+  - About 9 GB without the note model; qwen3:14b adds about 9 GB.
+  - Ollama, copied from the `ollama/ollama` image without its CUDA 13 libraries, and the note model pulled into the image so a cold start
+    doesn't download it. `--build-arg LLM_MODEL=` builds without it.
+  - `docker-start.sh` starts Ollama, then the API on `$PORT`.
 
 ## Local Development
 
 - Run from `services/review/`.
-- Managed with uv: `pyproject.toml` lists the packages, `uv.lock` pins them, `.python-version` pins Python 3.14, the same as the detection service; the container (coming) will use it too.
+- Managed with uv: `pyproject.toml` lists the packages, `uv.lock` pins them, `.python-version` pins Python 3.14, the same as the detection service; the container uses it too.
 - `uv sync` installs Python 3.14 and the packages into `.venv`; uv uses only its own Python, never a system or conda one.
 - `uv run pytest`
-- `uv run python -m goreport review <file.sgf>` runs a review.
   - Pure-Python tests; no KataGo needed.
+- Settings for a Mac go in a gitignored `services/review/.env` (KataGo's config and network paths; see `goreport/settings.py`).
+- `uv run --env-file .env python -m goreport review <file.sgf>` runs a review.
+- `uv run --env-file .env uvicorn app.main:app --port 8080` serves the API.
 
 ## CI
 
-- `.github/workflows/ci-review.yml` runs the tests on pull requests that touch `services/review/`.
+- `.github/workflows/ci-review.yml` runs on pull requests that touch `services/review/`.
+  - `pytest`.
+  - `image`: builds the container without the note model, starts it and checks `/health`, Python, Ollama and KataGo's files (no GPU on the runner).
 
 ## Licences
 
