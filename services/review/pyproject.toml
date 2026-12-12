@@ -2,7 +2,7 @@
 name = "goreport"
 version = "0.1.0"
 description = "Go game reviews from KataGo analysis (the go-recorder review service)"
-requires-python = ">=3.12,<3.13"
+requires-python = "==3.14.*"
 dependencies = [
     "numpy==2.5.5",
     "sgfmill==1.1.1",

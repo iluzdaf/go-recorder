@@ -5,7 +5,7 @@
 
 ## Quickstart
 
-- `python3 -m venv .venv`
-- `.venv/bin/python -m pip install -r requirements-dev.txt`
-- `.venv/bin/python -m pytest`
-- `.venv/bin/python -m uvicorn app.main:app --reload`
+- Python and packages are managed with [uv](https://docs.astral.sh/uv/): `pyproject.toml`, `uv.lock`, and `.python-version` (Python 3.14, the same as the Docker image).
+- `uv sync`
+- `uv run pytest`
+- `uv run uvicorn app.main:app --reload`

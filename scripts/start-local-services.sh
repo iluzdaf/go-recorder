@@ -16,8 +16,7 @@ fi
 if [ ! -f "$DETECTION_DIR/.venv/bin/python" ]; then
   echo "Error: Detection service venv not found."
   echo "Run from services/detection/:"
-  echo "  python3 -m venv .venv"
-  echo "  .venv/bin/python -m pip install -r requirements-dev.txt"
+  echo "  uv sync"
   exit 1
 fi
 

@@ -42,19 +42,14 @@ jobs:
       - name: Install Playwright Chromium
         run: ./node_modules/.bin/playwright install chromium --with-deps
 
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v7
         with:
-          python-version: "3.11"
-
-      - uses: actions/cache@v4
-        with:
-          path: services/detection/.venv
-          key: detection-venv-${{ hashFiles('services/detection/requirements-dev.txt') }}
+          enable-cache: true
+          cache-dependency-glob: services/detection/uv.lock
 
       - name: Set up detection service venv
-        run: |
-          python3 -m venv services/detection/.venv
-          services/detection/.venv/bin/python -m pip install -r services/detection/requirements-dev.txt
+        working-directory: services/detection
+        run: uv sync --locked
 
       - name: Run E2E tests
         run: pnpm test:e2e

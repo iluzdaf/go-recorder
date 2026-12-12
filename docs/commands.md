@@ -88,15 +88,22 @@
 ## Detection Service (Python)
 
 - Run from `services/detection/`.
-- `python3 -m venv .venv`
-  - Creates the service virtualenv.
-- `.venv/bin/python -m pip install -r requirements-dev.txt`
-  - Installs runtime and test dependencies.
-- `.venv/bin/python -m pytest`
+- `uv sync`
+  - Installs Python 3.14 (from `.python-version`) and the locked runtime and test dependencies into `.venv`.
+- `uv run pytest`
   - Runs the detection service test suite.
-- `.venv/bin/python -m uvicorn app.main:app --reload`
+- `uv run uvicorn app.main:app --reload`
   - Serves the detection service locally.
 - See `services/detection/README.md` for the contract and Cloud Run deploy steps.
+
+## Review Service (Python)
+
+- Run from `services/review/`.
+- `uv sync`
+  - Installs Python 3.14 (from `.python-version`) and the locked dependencies into `.venv`.
+- `uv run pytest`
+  - Runs the review service test suite.
+- See `docs/review-service.md` for status and the plan.
 
 ## Preferred Agent Checks
 
