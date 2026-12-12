@@ -1,6 +1,5 @@
-"""goreport: SGF kifus -> KataGo analysis -> game reviews.
+"""goreport: shared SGF games -> KataGo analysis -> game reviews. Settings come from the environment (settings.py).
 
-  python -m goreport ingest     # SGFs -> data/games/*.json
   python -m goreport analyze    # KataGo -> data/analysis/*.json (skips games already analysed)
   python -m goreport derive     # -> data/derived/moves.jsonl, games.jsonl
   python -m goreport deep       # KataGo + ownership around your costliest moves -> data/deep/
@@ -18,16 +17,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import tomllib
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-MIN_MOVES = 20
 
 
 def load_config() -> dict[str, Any]:
-    return tomllib.loads((ROOT / "config.toml").read_text())
+    from .settings import load
+    return load()
 
 
 def data_dir(cfg) -> Path:
@@ -49,42 +47,6 @@ def load_games(cfg) -> list[dict[str, Any]]:
     d = data_dir(cfg) / "games"
     games = [read_json(p) for p in sorted(d.glob("*.json"))]
     return sorted(games, key=lambda g: (g["date"] or "", g["source"]["filename"]))
-
-
-def cmd_ingest(cfg) -> None:
-    from .ingest import load_game
-
-    kifu = Path(cfg["paths"]["kifu_dir"]).expanduser()
-    out = data_dir(cfg) / "games"
-    out.mkdir(parents=True, exist_ok=True)
-    seen: dict[str, dict] = {}
-    skipped = []
-    for p in sorted(kifu.glob("*.sgf")):
-        try:
-            g = load_game(p, cfg["player"]["aliases"], cfg["player"]["default_rank"])
-        except Exception as e:  # noqa: BLE001
-            skipped.append((p.name, f"parse error: {e}"))
-            continue
-        if not g["me"]["color"]:
-            skipped.append((p.name, "you are not a named player"))
-            continue
-        if len(g["moves"]) < MIN_MOVES:
-            skipped.append((p.name, f"only {len(g['moves'])} moves"))
-            continue
-        if g["game_id"] in seen:
-            seen[g["game_id"]]["source"].setdefault("duplicates", []).append(p.name)
-            skipped.append((p.name, f"duplicate of {seen[g['game_id']]['source']['filename']}"))
-            continue
-        seen[g["game_id"]] = g
-    for old in out.glob("*.json"):
-        if old.stem not in seen:
-            old.unlink()
-    for g in seen.values():
-        write_json(out / f"{g['game_id']}.json", g)
-    print(f"Ingested {len(seen)} games into {out.relative_to(ROOT)}")
-    for name, why in skipped:
-        print(f"  skipped {name}: {why}")
-    write_json(data_dir(cfg) / "ingest_skipped.json", [{"filename": n, "reason": w} for n, w in skipped])
 
 
 def cmd_analyze(cfg, force: bool = False, only: str | None = None, ids: list[str] | None = None) -> None:
@@ -198,7 +160,7 @@ def cmd_sente(cfg, queries: list[str], force: bool) -> None:
     run_sente(cfg, ROOT, games, force)
 
 
-def cmd_review(cfg, sgf_path: str, side: str | None, notes: bool) -> None:
+def cmd_review(cfg, sgf_path: str, side: str | None, notes: bool) -> list[str]:
     """Review a shared game for both players (or one side): no aliases needed, ranks estimated when missing."""
     from .ingest import MIN_MOVES_SHARED, load_side
     from .katago import Engine
@@ -209,7 +171,7 @@ def cmd_review(cfg, sgf_path: str, side: str | None, notes: bool) -> None:
     sides = [load_side(path, c) for c in colors]
     if len(sides[0]["moves"]) < MIN_MOVES_SHARED:
         print(f"Only {len(sides[0]['moves'])} moves; games under {MIN_MOVES_SHARED} moves are not reviewed.")
-        return
+        return []
     k = cfg["katago"]
     human = (ROOT / k["human_model"]) if k.get("human_model") else None
     missing = [g for g in sides if not g["me"]["rank"]]
@@ -234,6 +196,7 @@ def cmd_review(cfg, sgf_path: str, side: str | None, notes: bool) -> None:
         print(f"  {name} ({g['me']['color']}): {g['me']['rank']} ({how})")
         write_json(data_dir(cfg) / "games" / f"{g['game_id']}.json", g)
     cmd_run(cfg, [g["game_id"] for g in sides], None, False, notes, False, None, [], False)
+    return [g["game_id"] for g in sides]
 
 
 def cmd_run(cfg, queries: list[str], latest: int | None, every: bool, notes: bool, plan: bool,
@@ -274,7 +237,7 @@ def cmd_run(cfg, queries: list[str], latest: int | None, every: bool, notes: boo
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="goreport")
-    ap.add_argument("command", choices=["ingest", "analyze", "derive", "deep", "patterns", "safety", "sente", "review",
+    ap.add_argument("command", choices=["analyze", "derive", "deep", "patterns", "safety", "sente", "review",
                                         "run"])
     ap.add_argument("games", nargs="*", help="game ids or parts of filenames (review: one SGF file)")
     ap.add_argument("--latest", type=int, help="run: your N most recent games (default 1)")
@@ -289,8 +252,6 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--redo", action="append", default=[], help="run: redo this step even if up to date (repeatable)")
     a = ap.parse_args(argv)
     cfg = load_config()
-    if a.command == "ingest":
-        cmd_ingest(cfg)
     if a.command == "analyze":
         cmd_analyze(cfg, a.force, a.only)
     if a.command == "derive":

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from goreport.analyze import human_profile, policy_index
-from goreport.ingest import load_game, rank_to_number
+from goreport.ingest import load_side, rank_to_number
 from goreport.metrics import classify, phase_of, rank_relative
 
 
@@ -24,8 +24,8 @@ def test_ingest_main_line_and_capture(tmp_path: Path):
     sgf = "(;GM[1]FF[4]SZ[9]PB[Alice]PW[Bob]KM[6.5];B[ah];W[ai];B[bi](;W[ee])(;W[ff]))"
     p = tmp_path / "g.sgf"
     p.write_text(sgf)
-    g = load_game(p, ["alice"], "22k")
-    assert g["me"]["color"] == "B" and g["me"]["rank"] == "22k"
+    g = load_side(p, "B")
+    assert g["me"]["color"] == "B" and g["me"]["name"] == "Alice" and g["me"]["rank"] is None
     assert [m["gtp"] for m in g["moves"]] == ["A2", "A1", "B1", "E5"]
     # after B1 captures, A1 is empty again before White's E5
     from goreport.board import replay
@@ -54,7 +54,7 @@ def test_patterns_atari_ignored_and_best_saves(tmp_path: Path):
     sgf = "(;GM[1]FF[4]SZ[9]PB[Bob]PW[Alice]KM[6.5];B[dd];W[ee];B[de];W[cc];B[fe];W[gg];B[ef];W[aa])"
     p = tmp_path / "g.sgf"
     p.write_text(sgf)
-    g = load_game(p, ["alice"], "22k")
+    g = load_side(p, "W")
     rows = {8: {"best_move": "E6"}}
     out, problem = patterns_for_game(g, rows, None)
     assert problem is None

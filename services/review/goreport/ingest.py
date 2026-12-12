@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -67,21 +66,8 @@ def _source_app(root) -> str | None:
     return None
 
 
-@dataclass
-class PlayerMatch:
-    color: str | None
-    name: str | None
-
-
-def find_me(players: dict[str, dict[str, Any]], aliases: list[str]) -> PlayerMatch:
-    wanted = {a.strip().lower() for a in aliases}
-    hits = [c for c in ("B", "W") if (players[c]["name"] or "").strip().lower() in wanted]
-    if len(hits) == 1:
-        return PlayerMatch(hits[0], players[hits[0]]["name"])
-    return PlayerMatch(None, None)
-
-
-def load_game(path: Path, aliases: list[str], default_rank: str | None) -> dict[str, Any]:
+def load_game(path: Path) -> dict[str, Any]:
+    """One SGF as a game record, nobody's side yet (load_side picks the player reviewed)."""
     raw = path.read_bytes()
     game = sgf.Sgf_game.from_bytes(raw)
     root = game.get_root()
@@ -97,7 +83,6 @@ def load_game(path: Path, aliases: list[str], default_rank: str | None) -> dict[
         "B": {"name": prop("PB") or None, "rank": parse_rank(prop("BR"))},
         "W": {"name": prop("PW") or None, "rank": parse_rank(prop("WR"))},
     }
-    me = find_me(players, aliases)
 
     ab, aw, _ = root.get_setup_stones()
     setup = {
@@ -134,7 +119,6 @@ def load_game(path: Path, aliases: list[str], default_rank: str | None) -> dict[
     if komi is None:
         komi = 0.5 if handicap > 1 else 6.5
 
-    my_rank = players[me.color]["rank"] if me.color else None
     main_line = "".join(m["color"] + m["sgf"] for m in moves)
     game_id = hashlib.sha1(
         f"{size}|{setup}|{main_line}".encode()
@@ -157,12 +141,7 @@ def load_game(path: Path, aliases: list[str], default_rank: str | None) -> dict[
         "rules": (prop("RU") or None),
         "result": prop("RE") or None,
         "players": players,
-        "me": {
-            "color": me.color,
-            "name": me.name,
-            "rank": my_rank or (default_rank if me.color else None),
-            "rank_source": "sgf" if my_rank else ("default" if me.color else None),
-        },
+        "me": {"color": None, "name": None, "rank": None, "rank_source": None},
         "setup": setup,
         "moves": moves,
         "comments": comments,
@@ -176,7 +155,7 @@ def load_side(path: Path, color: str) -> dict[str, Any]:
     shared game itself stays under base_game_id. The rank comes from the SGF; when it is missing it stays None
     for strength.estimate to fill in.
     """
-    g = load_game(path, [], None)
+    g = load_game(path)
     p = g["players"][color]
     g["base_game_id"] = g["game_id"]
     g["game_id"] = f"{g['game_id']}-{color.lower()}"
