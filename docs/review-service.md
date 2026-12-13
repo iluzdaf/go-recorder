@@ -53,7 +53,8 @@
   - Python 3.14 and the locked packages with uv, as locally.
   - KataGo's CUDA build and both networks, downloaded at build time and checked by SHA-256.
     - The release binary is an AppImage, which needs FUSE; a build stage unpacks it, and its bundled libraries go in `/opt/katago/lib`.
-  - Only the CUDA libraries KataGo links (cuBLAS, NVRTC, cuDNN 8 without its training parts) are installed on `nvidia/cuda` base.
+  - Only the CUDA libraries KataGo links (NVRTC, cuDNN 8 without its training parts) are installed on `nvidia/cuda` base.
+  - KataGo uses Ollama's cuBLAS (`/usr/lib/ollama/cuda_v12`) through `katago.sh`, so the image holds one copy.
   - About 6.6 GB without the note model; qwen3:14b adds about 9 GB.
   - Ollama, copied from the `ollama/ollama` image without its CUDA 13 libraries, and the note model pulled into the image so a cold start
     doesn't download it. `--build-arg LLM_MODEL=` builds without it.

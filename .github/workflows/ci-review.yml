@@ -54,7 +54,7 @@ jobs:
           docker exec review ollama --version
           docker exec review curl -sf http://127.0.0.1:11434/api/version
           # Every library KataGo needs is in the image (it can't search without a GPU, but it starts).
-          docker exec review sh -c '! ldd /opt/katago/katago | grep "not found"'
+          docker exec review sh -c '! LD_LIBRARY_PATH=/opt/katago/lib:/usr/lib/ollama/cuda_v12 ldd /opt/katago/bin/katago | grep "not found"'
           docker exec review /opt/katago/katago version
 
       - name: Logs

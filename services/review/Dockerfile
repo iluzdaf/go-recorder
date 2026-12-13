@@ -18,11 +18,11 @@ RUN curl -fsSL -o katago.zip "https://github.com/lightvector/KataGo/releases/dow
     && unzip -q katago.zip katago analysis_example.cfg \
     && shoff=$(od -An -j40 -N8 -tu8 katago | tr -d ' ') && n=$(od -An -j60 -N2 -tu2 katago | tr -d ' ') \
     && unsquashfs -q -o $((shoff + n * 64)) -d app katago \
-    && mkdir -p /opt/katago && mv app/usr/bin/katago app/usr/lib analysis_example.cfg /opt/katago/
+    && mkdir -p /opt/katago/bin && mv app/usr/bin/katago /opt/katago/bin/ && mv app/usr/lib analysis_example.cfg /opt/katago/
 
 # Cloud Run's L4 driver is 535 (CUDA 12.2), so the CUDA runtime and KataGo's build stay at or below 12.2.
 # The base image has only NVIDIA's apt repository; just the libraries KataGo links are installed below
-# (cuBLAS, NVRTC, cuDNN 8), not the whole CUDA runtime. Ollama brings its own.
+# (NVRTC, cuDNN 8), not the whole CUDA runtime. cuBLAS comes from Ollama's copy (see katago.sh).
 FROM nvidia/cuda:12.2.2-base-ubuntu22.04
 
 ARG KATAGO_NET=kata1-b18c384nbt-s9996604416-d4316597426.bin.gz
@@ -34,12 +34,13 @@ ARG LLM_MODEL=qwen3:14b
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
-        libcublas-12-2 cuda-nvrtc-12-2 libcudnn8=8.9.*+cuda12.2 \
+        cuda-nvrtc-12-2 libcudnn8=8.9.*+cuda12.2 \
     && rm -rf /var/lib/apt/lists/* /usr/lib/x86_64-linux-gnu/libcudnn_*train* /usr/local/cuda-12.2/targets/x86_64-linux/lib/*.a
 
 # KataGo and its two networks (KataGo Neural Network License; see THIRD_PARTY_NOTICES.md), checked by hash.
 # The release binary is an AppImage, which needs FUSE to run; it is unpacked in the katago stage instead.
 COPY --from=katago /opt/katago /opt/katago
+COPY katago.sh /opt/katago/katago
 WORKDIR /opt/katago
 RUN curl -fsSL -o "${KATAGO_NET}" "https://media.katagotraining.org/uploaded/networks/models/kata1/${KATAGO_NET}" \
     && echo "${KATAGO_NET_SHA256}  ${KATAGO_NET}" | sha256sum -c - \
@@ -72,8 +73,7 @@ COPY goreport ./goreport
 COPY app ./app
 COPY docker-start.sh ./
 
-ENV LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:/opt/katago/lib \
-    KATAGO_BINARY=/opt/katago/katago \
+ENV KATAGO_BINARY=/opt/katago/katago \
     KATAGO_CONFIG=/opt/katago/analysis_example.cfg \
     KATAGO_MODEL=/opt/katago/${KATAGO_NET} \
     KATAGO_HUMAN_MODEL=/opt/katago/b18c384nbt-humanv0.bin.gz \
