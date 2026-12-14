@@ -1,4 +1,6 @@
 allowBuilds:
+  # Its install script only checks the versions of its optional CLI; the library works without it.
+  protobufjs: false
   sharp: true
   unrs-resolver: true
 ignoredBuiltDependencies:
