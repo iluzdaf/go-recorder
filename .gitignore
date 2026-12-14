@@ -39,7 +39,6 @@ yarn-error.log*
 .env*
 !.env.app.local.tpl
 !.env.app.prod.tpl
-!.env.supabase-cli.tpl
 
 # vercel
 .vercel

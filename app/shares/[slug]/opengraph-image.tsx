@@ -5,7 +5,7 @@ import { getDisplayPlayerName } from "../../../lib/sharePresentation";
 import { getFinalPositionFromGameState } from "../../../lib/shareFinalPosition";
 import { getShareBoardPositionView } from "../../../lib/shareBoardView";
 import { mapShareRowToShareRecord } from "../../../lib/shareView";
-import { getSupabaseAdmin } from "../../../lib/supabaseAdmin";
+import { findShareRow } from "../../../lib/shareStore";
 
 export const runtime = "nodejs";
 
@@ -114,13 +114,10 @@ function renderFallbackImage(message: string) {
 export default async function Image({ params }: ImageProps) {
     const { slug } = await params;
 
-    const { data, error } = await getSupabaseAdmin()
-        .from("shares")
-        .select("*")
-        .eq("slug", slug)
-        .maybeSingle();
-
-    if (error) {
+    let data;
+    try {
+        data = await findShareRow(slug);
+    } catch {
         return renderFallbackImage("Unable to render this game position.");
     }
 

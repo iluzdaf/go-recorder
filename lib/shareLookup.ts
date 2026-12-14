@@ -2,7 +2,7 @@ import { unstable_cache } from "next/cache";
 import { cache } from "react";
 
 import type { ShareRecord } from "../components/types";
-import { getSupabaseAdmin } from "./supabaseAdmin";
+import { findShareRow } from "./shareStore";
 import { mapShareRowToShareRecord } from "./shareView";
 
 type ShareLookupResult =
@@ -21,35 +21,27 @@ function shouldLogShareLookupTiming() {
     return process.env.SHARE_PAGE_TIMING === "1";
 }
 
-// Throws on Supabase errors so a transient failure is never cached; returns
+// Throws on Firestore errors so a transient failure is never cached; returns
 // null for a genuinely missing share, which is safe to cache as a 404 for the
 // revalidate window.
 async function fetchShareRow(slug: string): Promise<ShareRecord | null> {
     const start = performance.now();
-    const { data, error } = await getSupabaseAdmin()
-        .from("shares")
-        .select("*")
-        .eq("slug", slug)
-        .maybeSingle();
+    const row = await findShareRow(slug);
     const durationMs = performance.now() - start;
 
     if (shouldLogShareLookupTiming()) {
         console.info(
-            `[share-page] Supabase share lookup slug=${slug} durationMs=${durationMs.toFixed(
+            `[share-page] Firestore share lookup slug=${slug} durationMs=${durationMs.toFixed(
                 1
             )}`
         );
     }
 
-    if (error) {
-        throw new Error(error.message);
-    }
-
-    return data ? mapShareRowToShareRecord(data) : null;
+    return row ? mapShareRowToShareRecord(row) : null;
 }
 
 // Immutable shares are cached in the Next data cache across requests, keyed by
-// slug. This removes the Supabase round trip from the render path so the share
+// slug. This removes the Firestore round trip from the render path so the share
 // page can be statically cached and served from the CDN instead of re-querying
 // on every request.
 const fetchShareRowCached = unstable_cache(fetchShareRow, ["share-by-slug"], {

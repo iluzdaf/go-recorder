@@ -1,14 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mockSupabaseAdmin = vi.hoisted(() => ({
-    from: vi.fn(),
+const mockShareStore = vi.hoisted(() => ({
+    findShareRow: vi.fn(),
 }));
 
-vi.mock("../lib/supabaseAdmin", () => ({
-    getSupabaseAdmin: () => mockSupabaseAdmin,
-}));
+vi.mock("../lib/shareStore", () => mockShareStore);
 
-// Pass through the data cache so the lookup runs against the Supabase mock on
+// Pass through the data cache so the lookup runs against the share store mock on
 // every call; the caching layer is exercised at runtime, not in this unit test.
 vi.mock("next/cache", () => ({
     unstable_cache: <T,>(fn: T) => fn,
@@ -17,20 +15,32 @@ vi.mock("next/cache", () => ({
 import { getShareBySlug } from "../lib/shareLookup";
 
 beforeEach(() => {
-    mockSupabaseAdmin.from.mockReset();
+    mockShareStore.findShareRow.mockReset();
     delete process.env.SHARE_PAGE_TIMING;
 });
 
-function createSelectResult(result: unknown) {
-    return {
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue(result),
-    };
+type LookupResult = {
+    data: unknown;
+    error: { message: string } | null;
+};
+
+// A share lookup result, in the { data, error } shape the cases are written in.
+function createSelectResult(result: LookupResult) {
+    return result;
+}
+
+function useLookupResult(result: LookupResult) {
+    mockShareStore.findShareRow.mockImplementationOnce(async () => {
+        if (result.error) {
+            throw new Error(result.error.message);
+        }
+
+        return result.data;
+    });
 }
 
 describe("getShareBySlug", () => {
-    it("loads and maps a Supabase share row", async () => {
+    it("loads and maps a Firestore share", async () => {
         const query = createSelectResult({
             data: {
                 slug: "lookup-ok",
@@ -49,7 +59,7 @@ describe("getShareBySlug", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         await expect(getShareBySlug("lookup-ok")).resolves.toMatchObject({
             ok: true,
@@ -59,10 +69,7 @@ describe("getShareBySlug", () => {
                 boardSize: 19,
             },
         });
-        expect(mockSupabaseAdmin.from).toHaveBeenCalledWith("shares");
-        expect(query.select).toHaveBeenCalledWith("*");
-        expect(query.eq).toHaveBeenCalledWith("slug", "lookup-ok");
-        expect(query.maybeSingle).toHaveBeenCalled();
+        expect(mockShareStore.findShareRow).toHaveBeenCalledWith("lookup-ok");
     });
 
     it("returns a missing result without throwing when no share exists", async () => {
@@ -71,7 +78,7 @@ describe("getShareBySlug", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         await expect(getShareBySlug("lookup-missing")).resolves.toMatchObject({
             ok: false,
@@ -79,13 +86,13 @@ describe("getShareBySlug", () => {
         });
     });
 
-    it("returns an error result for Supabase errors", async () => {
+    it("returns an error result for Firestore errors", async () => {
         const query = createSelectResult({
             data: null,
             error: { message: "lookup failed" },
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const result = await getShareBySlug("lookup-error");
 
@@ -103,13 +110,13 @@ describe("getShareBySlug", () => {
         const info = vi.spyOn(console, "info").mockImplementation(() => {});
         process.env.SHARE_PAGE_TIMING = "1";
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         await getShareBySlug("lookup-timing");
 
         expect(info).toHaveBeenCalledWith(
             expect.stringContaining(
-                "[share-page] Supabase share lookup slug=lookup-timing"
+                "[share-page] Firestore share lookup slug=lookup-timing"
             )
         );
         info.mockRestore();

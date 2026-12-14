@@ -1,13 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mockSupabaseAdmin = vi.hoisted(() => ({
-    from: vi.fn(),
+const mockShareStore = vi.hoisted(() => ({
+    findShareRow: vi.fn(),
 }));
 
-vi.mock("../lib/supabaseAdmin", () => ({
-    getSupabaseAdmin: () => mockSupabaseAdmin,
-    supabaseAdmin: mockSupabaseAdmin,
-}));
+vi.mock("../lib/shareStore", () => mockShareStore);
 
 import Image, {
     getBoardPreviewPadding,
@@ -17,15 +14,27 @@ import Image, {
 } from "../app/shares/[slug]/opengraph-image";
 
 beforeEach(() => {
-    mockSupabaseAdmin.from.mockReset();
+    mockShareStore.findShareRow.mockReset();
 });
 
-function createSelectResult(result: unknown) {
-    return {
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue(result),
-    };
+type LookupResult = {
+    data: unknown;
+    error: { message: string } | null;
+};
+
+// A share lookup result, in the { data, error } shape the cases are written in.
+function createSelectResult(result: LookupResult) {
+    return result;
+}
+
+function useLookupResult(result: LookupResult) {
+    mockShareStore.findShareRow.mockImplementationOnce(async () => {
+        if (result.error) {
+            throw new Error(result.error.message);
+        }
+
+        return result.data;
+    });
 }
 
 function createEmptySignMap(boardSize: number) {
@@ -103,7 +112,7 @@ describe("/shares/[slug]/opengraph-image", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const response = await Image({
             params: Promise.resolve({
@@ -117,10 +126,7 @@ describe("/shares/[slug]/opengraph-image", () => {
             "public, max-age=31536000, immutable"
         );
         expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
-        expect(mockSupabaseAdmin.from).toHaveBeenCalledWith("shares");
-        expect(query.select).toHaveBeenCalledWith("*");
-        expect(query.eq).toHaveBeenCalledWith("slug", "share123");
-        expect(query.maybeSingle).toHaveBeenCalled();
+        expect(mockShareStore.findShareRow).toHaveBeenCalledWith("share123");
     });
 
     it("renders from cached final position when available", async () => {
@@ -149,7 +155,7 @@ describe("/shares/[slug]/opengraph-image", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const response = await Image({
             params: Promise.resolve({
@@ -199,7 +205,7 @@ describe("/shares/[slug]/opengraph-image", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const response = await Image({
             params: Promise.resolve({
@@ -249,7 +255,7 @@ describe("/shares/[slug]/opengraph-image", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const response = await Image({
             params: Promise.resolve({
@@ -283,7 +289,7 @@ describe("/shares/[slug]/opengraph-image", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const response = await Image({
             params: Promise.resolve({
@@ -321,7 +327,7 @@ describe("/shares/[slug]/opengraph-image", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const response = await Image({
             params: Promise.resolve({
@@ -340,7 +346,7 @@ describe("/shares/[slug]/opengraph-image", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const response = await Image({
             params: Promise.resolve({

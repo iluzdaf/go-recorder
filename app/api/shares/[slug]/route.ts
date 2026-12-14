@@ -2,7 +2,7 @@ export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
 
-import { getSupabaseAdmin } from "../../../../lib/supabaseAdmin";
+import { findShareRow } from "../../../../lib/shareStore";
 
 type RouteContext = {
     params: Promise<{
@@ -16,18 +16,25 @@ export async function GET(
 ) {
     const { slug } = await context.params;
 
-    const { data, error } = await getSupabaseAdmin()
-        .from("shares")
-        .select("*")
-        .eq("slug", slug)
-        .single();
-
-    if (error) {
+    let row;
+    try {
+        row = await findShareRow(slug);
+    } catch (error) {
         return NextResponse.json(
-            { error: error.message },
+            {
+                error:
+                    error instanceof Error ? error.message : "Share lookup failed",
+            },
+            { status: 500 }
+        );
+    }
+
+    if (!row) {
+        return NextResponse.json(
+            { error: "Share not found" },
             { status: 404 }
         );
     }
 
-    return NextResponse.json(data);
+    return NextResponse.json(row);
 }

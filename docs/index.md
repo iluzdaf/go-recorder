@@ -16,7 +16,7 @@
   - Routes.
   - Main data flows.
   - Important modules.
-  - Supabase boundaries.
+  - Firestore boundaries.
 - `docs/commands.md`
   - Development commands.
   - Verification commands.
@@ -39,10 +39,11 @@
   - Game-review service purpose and boundary.
   - Current state, local development and CI.
   - Licences and what must stay out of the repo.
-- `docs/supabase.md`
-  - Local Supabase setup.
-  - Migration rules.
-  - Hosted Supabase safety rules.
+- `docs/firestore.md`
+  - How shares are stored.
+  - Local emulator setup.
+  - How Vercel signs in to Google Cloud.
+  - Hosted Firestore safety rules.
 - `docs/release.md`
   - Release checklist.
   - Tagging rules.

@@ -2,14 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "../lib/i18n";
 
-const mockSupabaseAdmin = vi.hoisted(() => ({
-    from: vi.fn(),
+const mockShareStore = vi.hoisted(() => ({
+    insertShare: vi.fn(),
+    findShareRow: vi.fn(),
 }));
 
-vi.mock("../lib/supabaseAdmin", () => ({
-    getSupabaseAdmin: () => mockSupabaseAdmin,
-    supabaseAdmin: mockSupabaseAdmin,
-}));
+vi.mock("../lib/shareStore", () => mockShareStore);
 
 import { GET } from "../app/api/shares/[slug]/route";
 import { POST } from "../app/api/shares/route";
@@ -28,24 +26,9 @@ const validShareInput = {
 };
 
 beforeEach(() => {
-    mockSupabaseAdmin.from.mockReset();
+    mockShareStore.insertShare.mockReset().mockResolvedValue(undefined);
+    mockShareStore.findShareRow.mockReset();
 });
-
-function createInsertResult(result: unknown) {
-    return {
-        insert: vi.fn().mockReturnThis(),
-        select: vi.fn().mockReturnThis(),
-        single: vi.fn().mockResolvedValue(result),
-    };
-}
-
-function createSelectResult(result: unknown) {
-    return {
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        single: vi.fn().mockResolvedValue(result),
-    };
-}
 
 function createJsonRequest(body: unknown) {
     return new Request("http://localhost/api/shares", {
@@ -59,25 +42,14 @@ function createJsonRequest(body: unknown) {
 
 describe("POST /api/shares", () => {
     it("creates a share", async () => {
-        const insertQuery = createInsertResult({
-            data: {
-                slug: "share123",
-            },
-            error: null,
-        });
-
-        mockSupabaseAdmin.from.mockReturnValueOnce(insertQuery);
-
         const response = await POST(createJsonRequest(validShareInput));
 
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual({
-            slug: "share123",
-        });
-        expect(mockSupabaseAdmin.from).toHaveBeenCalledWith("shares");
-        expect(insertQuery.insert).toHaveBeenCalledWith(
+        const { slug } = await response.json();
+        expect(slug).toEqual(expect.any(String));
+        expect(mockShareStore.insertShare).toHaveBeenCalledWith(
             expect.objectContaining({
-                slug: expect.any(String),
+                slug,
                 source_kind: "game",
                 draft_kind: null,
                 board_size: 19,
@@ -91,7 +63,7 @@ describe("POST /api/shares", () => {
                 position_view: null,
             })
         );
-        const insertedShare = insertQuery.insert.mock.calls[0]?.[0];
+        const insertedShare = mockShareStore.insertShare.mock.calls[0]?.[0];
         expect(insertedShare.final_position).toHaveLength(19);
         expect(insertedShare.final_position[3][3]).toBe(1);
     });
@@ -115,16 +87,10 @@ describe("POST /api/shares", () => {
         expect(await response.json()).toEqual({
             error: t("invalidShareInput"),
         });
-        expect(mockSupabaseAdmin.from).not.toHaveBeenCalled();
+        expect(mockShareStore.insertShare).not.toHaveBeenCalled();
     });
 
     it("creates a variation draft share with draft metadata", async () => {
-        const insertQuery = createInsertResult({
-            data: {
-                slug: "share123",
-            },
-            error: null,
-        });
         const variationShareInput = {
             ...validShareInput,
             sourceKind: "draft",
@@ -133,12 +99,10 @@ describe("POST /api/shares", () => {
             baseMoveCount: 1,
         };
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(insertQuery);
-
         const response = await POST(createJsonRequest(variationShareInput));
 
         expect(response.status).toBe(200);
-        expect(insertQuery.insert).toHaveBeenCalledWith(
+        expect(mockShareStore.insertShare).toHaveBeenCalledWith(
             expect.objectContaining({
                 source_kind: "draft",
                 draft_kind: "variation",
@@ -150,12 +114,6 @@ describe("POST /api/shares", () => {
     });
 
     it("creates a board draft share with position view metadata", async () => {
-        const insertQuery = createInsertResult({
-            data: {
-                slug: "share123",
-            },
-            error: null,
-        });
         const boardDraftShareInput = {
             ...validShareInput,
             sourceKind: "draft",
@@ -169,12 +127,10 @@ describe("POST /api/shares", () => {
             },
         };
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(insertQuery);
-
         const response = await POST(createJsonRequest(boardDraftShareInput));
 
         expect(response.status).toBe(200);
-        expect(insertQuery.insert).toHaveBeenCalledWith(
+        expect(mockShareStore.insertShare).toHaveBeenCalledWith(
             expect.objectContaining({
                 source_kind: "draft",
                 draft_kind: "board",
@@ -201,18 +157,11 @@ describe("POST /api/shares", () => {
         expect(await response.json()).toEqual({
             error: t("invalidShareInput"),
         });
-        expect(mockSupabaseAdmin.from).not.toHaveBeenCalled();
+        expect(mockShareStore.insertShare).not.toHaveBeenCalled();
     });
 
     it("returns 500 when share creation fails", async () => {
-        const insertQuery = createInsertResult({
-            data: null,
-            error: {
-                message: "Insert failed",
-            },
-        });
-
-        mockSupabaseAdmin.from.mockReturnValueOnce(insertQuery);
+        mockShareStore.insertShare.mockRejectedValueOnce(new Error("Insert failed"));
 
         const response = await POST(createJsonRequest(validShareInput));
 
@@ -225,21 +174,16 @@ describe("POST /api/shares", () => {
 
 describe("GET /api/shares/[slug]", () => {
     it("returns a share", async () => {
-        const selectQuery = createSelectResult({
-            data: {
-                slug: "share123",
-                source_kind: "game",
-                board_size: 19,
-                game_state: validShareInput.gameState,
-                black_player_name: "Black",
-                white_player_name: null,
-                handicap: 0,
-                created_at: "2026-05-29T00:00:00.000Z",
-            },
-            error: null,
+        mockShareStore.findShareRow.mockResolvedValueOnce({
+            slug: "share123",
+            source_kind: "game",
+            board_size: 19,
+            game_state: validShareInput.gameState,
+            black_player_name: "Black",
+            white_player_name: null,
+            handicap: 0,
+            created_at: "2026-05-29T00:00:00.000Z",
         });
-
-        mockSupabaseAdmin.from.mockReturnValueOnce(selectQuery);
 
         const response = await GET(new Request("http://localhost/api/shares/share123"), {
             params: Promise.resolve({
@@ -258,20 +202,11 @@ describe("GET /api/shares/[slug]", () => {
             handicap: 0,
             created_at: "2026-05-29T00:00:00.000Z",
         });
-        expect(mockSupabaseAdmin.from).toHaveBeenCalledWith("shares");
-        expect(selectQuery.select).toHaveBeenCalledWith("*");
-        expect(selectQuery.eq).toHaveBeenCalledWith("slug", "share123");
+        expect(mockShareStore.findShareRow).toHaveBeenCalledWith("share123");
     });
 
     it("returns 404 when the share does not exist", async () => {
-        const selectQuery = createSelectResult({
-            data: null,
-            error: {
-                message: "Share not found",
-            },
-        });
-
-        mockSupabaseAdmin.from.mockReturnValueOnce(selectQuery);
+        mockShareStore.findShareRow.mockResolvedValueOnce(null);
 
         const response = await GET(new Request("http://localhost/api/shares/missing"), {
             params: Promise.resolve({
@@ -282,6 +217,21 @@ describe("GET /api/shares/[slug]", () => {
         expect(response.status).toBe(404);
         expect(await response.json()).toEqual({
             error: "Share not found",
+        });
+    });
+
+    it("returns 500 when the lookup fails", async () => {
+        mockShareStore.findShareRow.mockRejectedValueOnce(new Error("Firestore unavailable"));
+
+        const response = await GET(new Request("http://localhost/api/shares/share123"), {
+            params: Promise.resolve({
+                slug: "share123",
+            }),
+        });
+
+        expect(response.status).toBe(500);
+        expect(await response.json()).toEqual({
+            error: "Firestore unavailable",
         });
     });
 });

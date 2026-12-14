@@ -65,4 +65,4 @@
 - Keep helper inputs narrow.
 - Check `lib/messages/en.json` for user-facing copy changes.
 - Do not update `content/changelog/en.json` or bump `package.json` unless explicitly asked.
-- Never modify hosted Supabase directly.
+- Never modify hosted Firestore data directly.

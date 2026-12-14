@@ -2,7 +2,7 @@ export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
 
-import { getSupabaseAdmin } from "../../../lib/supabaseAdmin";
+import { insertShare } from "../../../lib/shareStore";
 import { createSlug } from "../../../lib/gameLogic";
 import { validateCreateShareInput } from "../../../lib/shareValidation";
 import { getFinalPositionFromGameState } from "../../../lib/shareFinalPosition";
@@ -31,9 +31,8 @@ export async function POST(request: Request) {
 
     const slug = createSlug();
 
-    const { data, error } = await getSupabaseAdmin()
-        .from("shares")
-        .insert({
+    try {
+        await insertShare({
             slug,
             source_kind: body.sourceKind,
             draft_kind: body.draftKind ?? null,
@@ -47,18 +46,18 @@ export async function POST(request: Request) {
             parent_share_slug: body.parentShareSlug ?? null,
             base_move_count: body.baseMoveCount ?? null,
             position_view: body.positionView ?? null,
-        })
-        .select("slug")
-        .single();
-
-    if (error) {
+        });
+    } catch (error) {
         return NextResponse.json(
-            { error: error.message },
+            {
+                error:
+                    error instanceof Error ? error.message : "Share save failed",
+            },
             { status: 500 }
         );
     }
 
     return NextResponse.json({
-        slug: data.slug,
+        slug,
     });
 }
