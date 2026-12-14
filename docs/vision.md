@@ -21,8 +21,8 @@
 ## Scope Boundaries
 
 - Browser-local games and drafts are the default persistence model.
-- Supabase is used for immutable public shares.
-- Hosted Supabase must not be modified directly by agents.
+- Firestore (Google Cloud) is used for immutable public shares.
+- Hosted Firestore data must not be modified directly by agents.
 - Public shares are readable without authentication.
 - Share inserts must remain server-side through the service role.
 - Marketing pages are not a priority unless explicitly requested.

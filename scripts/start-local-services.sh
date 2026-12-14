@@ -6,7 +6,7 @@ DETECTION_DIR="$REPO_ROOT/services/detection"
 PID_FILE="$REPO_ROOT/.local-detection.pid"
 LOG_FILE="$REPO_ROOT/.local-detection.log"
 
-# Check Docker is available (required for Supabase)
+# Check Docker is available (required for the Firestore emulator)
 if ! docker info > /dev/null 2>&1; then
   echo "Error: Docker is not running. Start Docker (or Colima) and retry."
   exit 1
@@ -20,10 +20,25 @@ if [ ! -f "$DETECTION_DIR/.venv/bin/python" ]; then
   exit 1
 fi
 
-# Start Supabase
-echo "Starting local Supabase..."
-cd "$REPO_ROOT"
-npx supabase start
+# Start the Firestore emulator (Google's gcloud image; it brings its own Java). Data lives only in the container.
+echo "Starting the Firestore emulator..."
+docker rm -f go-recorder-firestore > /dev/null 2>&1 || true
+docker run -d --name go-recorder-firestore -p 127.0.0.1:8085:8085 \
+  gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+  gcloud emulators firestore start --host-port=0.0.0.0:8085 > /dev/null
+
+echo "Waiting for the Firestore emulator..."
+for i in $(seq 1 60); do
+  if curl -sf http://127.0.0.1:8085/ > /dev/null 2>&1; then
+    echo "Firestore emulator is up."
+    break
+  fi
+  if [ "$i" -eq 60 ]; then
+    echo "Error: the Firestore emulator did not start in time. Check: docker logs go-recorder-firestore"
+    exit 1
+  fi
+  sleep 1
+done
 
 # Start detection service in background (no --reload so PID is stable)
 echo "Starting detection service..."
@@ -50,9 +65,8 @@ done
 
 echo ""
 echo "Local services are running:"
-echo "  Supabase:          http://127.0.0.1:54321"
-echo "  Supabase Studio:   http://127.0.0.1:54323"
-echo "  Detection service: http://127.0.0.1:8000"
+echo "  Firestore emulator: 127.0.0.1:8085"
+echo "  Detection service:  http://127.0.0.1:8000"
 echo ""
 echo "Run the app: pnpm dev:local"
 echo "Stop services: pnpm services:stop"

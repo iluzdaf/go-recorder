@@ -1,0 +1,34 @@
+# Firestore
+
+## Shares
+
+- Shares live in Firestore (Google Cloud project `cogent-silicon-274007`, database `(default)`, `asia-southeast1`).
+- One document per share in the `shares` collection, keyed by slug: `lib/shareStore.ts`.
+  - Fields keep the names they had as Supabase columns (`source_kind`, `board_size`, `black_player_name`, ...).
+  - `game_state_json` and `final_position_json` hold JSON text: Firestore can't store an array inside an array, and a final position is `number[][]`.
+  - `created_at` is a Firestore timestamp; it reads back as an ISO string.
+- Shares are immutable: `insertShare` uses `create`, which fails rather than overwrite an existing slug.
+- Only the server talks to Firestore (`app/api/shares`, the share page, its preview image). The browser never does, so no security rules open the database to clients.
+
+## Client and credentials
+
+- `lib/firestore.ts` builds one client per server process.
+  - `FIRESTORE_EMULATOR_HOST` set: the emulator, no credentials (gRPC; over REST the client still asks for credentials).
+  - On Vercel: Vercel's OIDC token is exchanged for Google credentials through Workload Identity Federation, so no service-account key is stored anywhere.
+  - Otherwise: Application Default Credentials (`gcloud auth application-default login` on a Mac).
+- Environment variables:
+  - `GCP_PROJECT_ID` (required).
+  - `FIRESTORE_DATABASE_ID` (optional, default `(default)`).
+  - On Vercel: `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`, `GCP_SERVICE_ACCOUNT_EMAIL`.
+- The service account has only the Firestore user role (`roles/datastore.user`).
+
+## Local
+
+- `pnpm services:start` runs the Firestore emulator in Docker on `127.0.0.1:8085`, with project `demo-go-recorder`.
+- Emulator data lives only in its container and is gone after `pnpm services:stop`.
+- E2E (`pnpm test:e2e`, and CI on pushes to `main`) uses the same emulator.
+
+## Safety
+
+- Do not change or delete hosted Firestore data by hand or from a script without the owner's go-ahead.
+- No schema migrations: a new field is added by the code that writes it, and readers treat it as optional.

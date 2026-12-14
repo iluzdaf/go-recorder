@@ -18,9 +18,8 @@ else
   echo "No detection service PID file found — already stopped?"
 fi
 
-# Stop Supabase
-echo "Stopping local Supabase..."
-cd "$REPO_ROOT"
-npx supabase stop
+# Stop the Firestore emulator (its data goes with the container)
+echo "Stopping the Firestore emulator..."
+docker rm -f go-recorder-firestore > /dev/null 2>&1 || echo "Firestore emulator is not running."
 
 echo "Local services stopped."

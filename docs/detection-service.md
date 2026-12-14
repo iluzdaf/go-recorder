@@ -8,7 +8,7 @@
 
 ## Boundary
 
-- A separate backend boundary, deployed on Cloud Run; not part of the Next.js app or Supabase.
+- A separate backend boundary, deployed on Cloud Run; not part of the Next.js app or Firestore.
 - Stateless: uploaded image bytes are processed in memory and never stored or logged.
 - The Next.js app reaches it only through the server-side proxy route `app/api/detect-board`.
 

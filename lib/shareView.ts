@@ -2,7 +2,7 @@ import type { ShareRecord } from "../components/types";
 import { isValidFinalPosition } from "./shareFinalPosition";
 import { sanitizePositionView } from "./positionView";
 
-type ShareRow = {
+export type ShareRow = {
     slug: string;
     source_kind: "game" | "draft";
     draft_kind?: ShareRecord["draftKind"];

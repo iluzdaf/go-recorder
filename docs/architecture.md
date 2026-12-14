@@ -7,7 +7,7 @@
 - Strict TypeScript.
 - Tailwind CSS.
 - Vitest.
-- Supabase.
+- Firestore (`@google-cloud/firestore`).
 - `@sabaki/shudan`.
 - `@sabaki/go-board`.
 
@@ -55,8 +55,8 @@
 - `LocalEditableRecord`
   - Union of local games and local drafts.
 - `ShareRecord`
-  - Immutable Supabase record.
-  - Created server-side via the service role.
+  - Immutable Firestore document in the `shares` collection, keyed by slug (`lib/shareStore.ts`).
+  - Created server-side only; the browser never talks to Firestore.
 
 ## Local Recording
 
@@ -170,7 +170,7 @@
 
 - `services/detection/`
   - Standalone FastAPI + OpenCV service, deployed separately on Cloud Run.
-  - A new backend boundary; not part of the Next.js app or Supabase.
+  - A new backend boundary; not part of the Next.js app or Firestore.
   - Stateless: uploaded images are processed in memory and never stored or logged.
 - Contract:
   - `POST /detect` accepts `multipart/form-data` with an `image` file and a `corners` JSON field (4 points, TL/TR/BR/BL).

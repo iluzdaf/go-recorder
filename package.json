@@ -17,12 +17,14 @@
     "test:e2e": "bash scripts/run-e2e.sh"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
     "@openai/codex": "^0.133.0",
     "@sabaki/go-board": "^1.4.3",
     "@sabaki/shudan": "^1.7.1",
-    "@supabase/supabase-js": "^2.106.1",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/oidc": "^6.0.0",
     "@vercel/speed-insights": "^2.0.0",
+    "google-auth-library": "^11.4.0",
     "lucide-react": "^1.16.0",
     "next": "16.2.6",
     "qrcode": "^1.5.4",

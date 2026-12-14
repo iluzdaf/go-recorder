@@ -5,29 +5,22 @@
 - Install the [1Password CLI](https://developer.1password.com/docs/cli/get-started/) and sign in.
 - Secrets live in the `Development` vault:
   - `go-recorder-local`: `DETECTION_API_KEY` (local/dev detection key)
-  - `go-recorder-prod`: `SUPABASE_SERVICE_ROLE_KEY`, `DETECTION_API_KEY`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`
+  - `go-recorder-prod`: `DETECTION_API_KEY`
 - Field names in 1Password must match the env var names exactly.
 - Create local template files (gitignored; not in the repo):
   - `.env.app.local.tpl` — no secrets; all plain values:
     ```
-    NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local anon key from npx supabase status>
+    FIRESTORE_EMULATOR_HOST=127.0.0.1:8085
+    GCP_PROJECT_ID=demo-go-recorder
     NEXT_PUBLIC_SITE_URL=http://localhost:3000
     DETECTION_SERVICE_URL=http://localhost:8000
     ```
   - `.env.app.prod.tpl`:
     ```
-    NEXT_PUBLIC_SUPABASE_URL=https://kdzcrtneovamqrzgipvj.supabase.co
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_bQ35lxoi09uvnx_VLonb0w_lmA7LpKd
-    SUPABASE_SERVICE_ROLE_KEY=op://Development/go-recorder-prod/SUPABASE_SERVICE_ROLE_KEY
+    GCP_PROJECT_ID=cogent-silicon-274007
     NEXT_PUBLIC_SITE_URL=http://localhost:3000
     DETECTION_SERVICE_URL=https://go-board-detection-795978602142.asia-southeast1.run.app
     DETECTION_API_KEY=op://Development/go-recorder-prod/DETECTION_API_KEY
-    ```
-  - `.env.supabase-cli.tpl`:
-    ```
-    SUPABASE_ACCESS_TOKEN=op://Development/go-recorder-prod/SUPABASE_ACCESS_TOKEN
-    SUPABASE_DB_PASSWORD=op://Development/go-recorder-prod/SUPABASE_DB_PASSWORD
     ```
 
 ## E2E Tests
@@ -40,22 +33,22 @@
 ## Local Services
 
 - `pnpm services:start`
-  - Starts local Supabase and the detection service.
+  - Starts the Firestore emulator (Docker, Google's `google-cloud-cli:emulators` image) and the detection service.
   - Requires Docker (or Colima) to be running.
   - Requires the detection service venv to exist at `services/detection/.venv/` (see Detection Service section below).
   - Health-checks both services before returning.
   - After this, run `pnpm dev:local` to start the Next.js app.
 - `pnpm services:stop`
-  - Stops the detection service and local Supabase.
+  - Stops the detection service and the Firestore emulator; emulator data is not kept.
 
 ## Development
 
 - `pnpm dev:local`
-  - Starts Next.js against local Supabase using `.env.app.local.tpl`.
-  - No secrets — all values are plain. Requires the local Supabase and detection service to be running.
+  - Starts Next.js against the Firestore emulator using `.env.app.local.tpl`.
+  - No secrets — all values are plain. Requires the emulator and detection service to be running.
 - `pnpm dev:prod`
-  - Starts Next.js against hosted Supabase with secrets injected via 1Password CLI.
-  - Requires 1Password CLI signed in.
+  - Starts Next.js against the hosted Firestore with secrets injected via 1Password CLI.
+  - Requires 1Password CLI signed in and `gcloud auth application-default login` (Firestore uses your Google login).
 - `pnpm dev`
   - Starts Next.js with webpack (used by Vercel and CI; requires env vars to be set externally).
 - `pnpm build`
@@ -78,12 +71,6 @@
   - If it hangs, report that and rely on `pnpm typecheck`, focused tests, and `git diff --check`.
 - `git diff --check`
   - Checks for whitespace errors.
-
-## Supabase CLI (hosted)
-
-- `op run --env-file=.env.supabase-cli.tpl -- npx supabase <command>`
-  - Runs any Supabase CLI command with `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` injected from 1Password.
-  - Requires 1Password CLI signed in.
 
 ## Detection Service (Python)
 

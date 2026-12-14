@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-const mockSupabaseAdmin = vi.hoisted(() => ({
-    from: vi.fn(),
+const mockShareStore = vi.hoisted(() => ({
+    findShareRow: vi.fn(),
 }));
 
 const mockNotFound = vi.hoisted(() =>
@@ -10,16 +10,13 @@ const mockNotFound = vi.hoisted(() =>
     })
 );
 
-vi.mock("../lib/supabaseAdmin", () => ({
-    getSupabaseAdmin: () => mockSupabaseAdmin,
-    supabaseAdmin: mockSupabaseAdmin,
-}));
+vi.mock("../lib/shareStore", () => mockShareStore);
 
 vi.mock("next/navigation", () => ({
     notFound: mockNotFound,
 }));
 
-// Pass through the data cache so each case renders against its own Supabase
+// Pass through the data cache so each case renders against its own Firestore
 // mock instead of a value cached from a previous case.
 vi.mock("next/cache", () => ({
     unstable_cache: <T,>(fn: T) => fn,
@@ -28,7 +25,7 @@ vi.mock("next/cache", () => ({
 import SharePage, { generateMetadata } from "../app/shares/[slug]/page";
 
 beforeEach(() => {
-    mockSupabaseAdmin.from.mockReset();
+    mockShareStore.findShareRow.mockReset();
     mockNotFound.mockClear();
     delete process.env.NEXT_PUBLIC_SITE_URL;
     process.env.NEXT_PUBLIC_SITE_URL = "go-recorder-ten.vercel.app";
@@ -37,12 +34,24 @@ beforeEach(() => {
     process.env.VERCEL_URL = "go-recorder-preview.vercel.app";
 });
 
-function createSelectResult(result: unknown) {
-    return {
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue(result),
-    };
+type LookupResult = {
+    data: unknown;
+    error: { message: string } | null;
+};
+
+// A share lookup result, in the { data, error } shape the cases are written in.
+function createSelectResult(result: LookupResult) {
+    return result;
+}
+
+function useLookupResult(result: LookupResult) {
+    mockShareStore.findShareRow.mockImplementationOnce(async () => {
+        if (result.error) {
+            throw new Error(result.error.message);
+        }
+
+        return result.data;
+    });
 }
 
 describe("/shares/[slug] page", () => {
@@ -65,7 +74,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const tree = await SharePage({
             params: Promise.resolve({
@@ -94,10 +103,7 @@ describe("/shares/[slug] page", () => {
             positionView: null,
             createdAt: "2026-05-29T00:00:00.000Z",
         });
-        expect(mockSupabaseAdmin.from).toHaveBeenCalledWith("shares");
-        expect(query.select).toHaveBeenCalledWith("*");
-        expect(query.eq).toHaveBeenCalledWith("slug", "share123");
-        expect(query.maybeSingle).toHaveBeenCalled();
+        expect(mockShareStore.findShareRow).toHaveBeenCalledWith("share123");
     });
 
 
@@ -120,7 +126,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const metadata = await generateMetadata({
             params: Promise.resolve({
@@ -153,10 +159,7 @@ describe("/shares/[slug] page", () => {
                 ],
             },
         });
-        expect(mockSupabaseAdmin.from).toHaveBeenCalledWith("shares");
-        expect(query.select).toHaveBeenCalledWith("*");
-        expect(query.eq).toHaveBeenCalledWith("slug", "share123");
-        expect(query.maybeSingle).toHaveBeenCalled();
+        expect(mockShareStore.findShareRow).toHaveBeenCalledWith("share123");
     });
 
 
@@ -181,7 +184,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const metadata = await generateMetadata({
             params: Promise.resolve({
@@ -220,7 +223,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const metadata = await generateMetadata({
             params: Promise.resolve({
@@ -256,7 +259,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const metadata = await generateMetadata({
             params: Promise.resolve({
@@ -292,7 +295,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const metadata = await generateMetadata({
             params: Promise.resolve({
@@ -326,7 +329,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const metadata = await generateMetadata({
             params: Promise.resolve({
@@ -368,7 +371,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const metadata = await generateMetadata({
             params: Promise.resolve({
@@ -405,7 +408,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         const metadata = await generateMetadata({
             params: Promise.resolve({
@@ -431,7 +434,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         await expect(
             generateMetadata({
@@ -450,7 +453,7 @@ describe("/shares/[slug] page", () => {
             error: null,
         });
 
-        mockSupabaseAdmin.from.mockReturnValueOnce(query);
+        useLookupResult(query);
 
         await expect(
             SharePage({
