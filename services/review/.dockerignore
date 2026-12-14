@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+data/
+reports/
+models/
+analysis_logs/
+config.toml
+.env
+*.log
+README.md

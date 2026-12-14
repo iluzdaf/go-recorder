@@ -1,0 +1,14 @@
+# Exclude from Cloud Run source uploads (gcloud run deploy --source).
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+data/
+reports/
+models/
+analysis_logs/
+config.toml
+.env
+*.log
+README.md

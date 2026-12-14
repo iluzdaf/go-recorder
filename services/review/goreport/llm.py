@@ -3,7 +3,7 @@
 One backend for now, Ollama, running an open model on the same machine (the worker's own graphics card in the cloud).
 Each request asks for a JSON object that matches a schema (Ollama's structured outputs), and returns it as a dict.
 
-Settings, the environment winning over config.toml's [llm] section:
+Settings, from the environment (see settings.py for the rest):
 
     GOREPORT_LLM_MODEL   model name as Ollama knows it                  default: DEFAULT_MODEL
     OLLAMA_HOST          where Ollama listens                           default: http://localhost:11434

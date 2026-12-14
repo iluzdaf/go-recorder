@@ -103,6 +103,12 @@
   - Installs Python 3.14 (from `.python-version`) and the locked dependencies into `.venv`.
 - `uv run pytest`
   - Runs the review service test suite.
+- `uv run --env-file .env python -m goreport review <file.sgf>`
+  - Reviews a game; needs KataGo, its networks and Ollama. Settings: `goreport/settings.py`.
+- `uv run --env-file .env uvicorn app.main:app --port 8080`
+  - Serves `POST /review` and `GET /health`.
+- `docker build --build-arg LLM_MODEL= -t review .`
+  - Builds the container without the note model, as CI does.
 - See `docs/review-service.md` for status and the plan.
 
 ## Preferred Agent Checks
