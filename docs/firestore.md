@@ -4,7 +4,7 @@
 
 - Shares live in Firestore (Google Cloud project `cogent-silicon-274007`, database `(default)`, `asia-southeast1`).
 - One document per share in the `shares` collection, keyed by slug: `lib/shareStore.ts`.
-  - Fields keep the names they had as Supabase columns (`source_kind`, `board_size`, `black_player_name`, ...).
+  - Fields use the snake_case names of `ShareRow` (`source_kind`, `board_size`, `black_player_name`, ...).
   - `game_state_json` and `final_position_json` hold JSON text: Firestore can't store an array inside an array, and a final position is `number[][]`.
   - `created_at` is a Firestore timestamp; it reads back as an ISO string.
 - Shares are immutable: `insertShare` uses `create`, which fails rather than overwrite an existing slug.

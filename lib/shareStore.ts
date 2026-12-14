@@ -6,7 +6,7 @@ import type { ShareRow } from "./shareView";
 // Shares live in the Firestore collection "shares", one document per slug.
 //
 // Firestore can't store an array inside an array, and a final position is number[][], so the game state and the
-// final position are kept as JSON text. The other fields keep the names they had as Supabase columns, so a stored
+// final position are kept as JSON text. The other fields use the snake_case names of ShareRow, so a stored
 // share reads back as the same ShareRow the rest of the app already maps.
 export const SHARES_COLLECTION = "shares";
 
