@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Goban as ShudanGoban } from "@sabaki/shudan";
 import { Share2 } from "lucide-react";
 import type {
@@ -44,6 +44,18 @@ import ConfirmDialog from "./ConfirmDialog";
 import ShareBoardActionBar from "./ShareBoardActionBar";
 import SgfSharePanel from "./SgfSharePanel";
 import ShareReviewPanel, { useShareReview } from "./ShareReviewPanel";
+import ReviewTreeOverlay from "./ReviewTreeOverlay";
+import type { ReviewSide } from "../lib/reviewStore";
+import {
+    buildReviewTree,
+    hasVariations,
+    movesTo,
+    nextNode,
+    nextStop,
+    nodeInfo,
+    previousNode,
+    previousStop,
+} from "../lib/reviewTree";
 import useActionBarDrag from "./useActionBarDrag";
 import useBoardGeometry from "./useBoardGeometry";
 import useShareMenu from "./useShareMenu";
@@ -200,6 +212,35 @@ export default function ShareGoBoard({
     );
     const [boardReady, setBoardReady] = useState(false);
     const { review, loaded: reviewLoaded } = useShareReview(share.slug);
+    const [reviewSide, setReviewSide] = useState<ReviewSide>("B");
+    // The review variation move shown, with the tree it belongs to; none on the game itself (then
+    // visibleMoveCount says where)
+    const [variationNode, setVariationNode] = useState<{ tree: unknown; id: number } | null>(null);
+    const [commentCollapsed, setCommentCollapsed] = useState(false);
+    const reviewTree = useMemo(
+        () =>
+            buildReviewTree({
+                boardSize: share.boardSize,
+                moves: share.gameState.moves,
+                review,
+                side: reviewSide,
+            }),
+        [review, reviewSide, share.boardSize, share.gameState.moves]
+    );
+    // node ids may change when the tree is rebuilt (more of the review came in), so a rebuilt tree starts back
+    // on the game
+    const variationNodeId =
+        variationNode && variationNode.tree === reviewTree.tree ? variationNode.id : null;
+    const setVariationNodeId = useCallback(
+        (id: number | null) => setVariationNode(id === null ? null : { tree: reviewTree.tree, id }),
+        [reviewTree.tree]
+    );
+    const currentNodeId =
+        variationNodeId ?? reviewTree.mainIds[visibleMoveCount] ?? reviewTree.mainIds[0];
+    const variationPath =
+        variationNodeId === null
+            ? null
+            : movesTo(reviewTree.tree, variationNodeId, share.boardSize);
     const captionCommittedMoveIndexRef = useRef<number | null>(null);
 
     useEffect(() => {
@@ -225,7 +266,8 @@ export default function ShareGoBoard({
         }
     }, [boardReady, onReady]);
 
-    const visibleMoves = share.gameState.moves.slice(0, visibleMoveCount);
+    const visibleMoves =
+        variationPath?.moves ?? share.gameState.moves.slice(0, visibleMoveCount);
     const board = buildBoardFromGameState(
         share.boardSize,
         share.gameState.setupStones,
@@ -260,7 +302,15 @@ export default function ShareGoBoard({
 
     const lastMove =
         pendingVariationInput?.gameState.moves.at(-1) ?? visibleMoves.at(-1);
-    if (share.draftKind !== "variation" && lastMove?.type === "play") {
+    if (variationPath && !pendingVariationInput) {
+        // a review variation's moves are numbered from 1
+        const start = visibleMoves.length - variationPath.variationMoves;
+        visibleMoves.slice(start).forEach((move, i) => {
+            if (move.type === "play" && signMap[move.y]?.[move.x] !== 0) {
+                markerMap[move.y][move.x] = { type: "label", label: String(i + 1) };
+            }
+        });
+    } else if (share.draftKind !== "variation" && lastMove?.type === "play") {
         markerMap[lastMove.y][lastMove.x] = { type: "circle" };
     }
     const capturedVariationCaptionEntries =
@@ -355,9 +405,11 @@ export default function ShareGoBoard({
             if (!vertex) return;
 
             const variation = toVariationDraftInput({
-                share,
+                share: variationPath
+                    ? { ...share, gameState: { ...share.gameState, moves: visibleMoves } }
+                    : share,
                 vertex,
-                visibleMoveCount,
+                visibleMoveCount: variationPath ? visibleMoves.length : visibleMoveCount,
             });
 
             if (!variation.ok) return;
@@ -369,7 +421,9 @@ export default function ShareGoBoard({
             pendingVariationInput,
             share,
             shareMenuOpen,
+            variationPath,
             visibleMoveCount,
+            visibleMoves,
         ]
     );
 
@@ -393,27 +447,44 @@ export default function ShareGoBoard({
         closeShareMenu();
     }, [closeShareMenu, handleDownloadSgf]);
 
-    const handleJumpToStart = useCallback(() => {
-        captionCommittedMoveIndexRef.current = null;
-        setVisibleMoveCount(0);
-    }, []);
+    const goToNode = useCallback(
+        (id: number | null) => {
+            if (id === null) return;
+            captionCommittedMoveIndexRef.current = null;
+            if (reviewTree.tree.onMainLine(id)) {
+                setVariationNodeId(null);
+                setVisibleMoveCount(Math.max(0, reviewTree.mainIds.indexOf(id)));
+            } else {
+                setVariationNodeId(id);
+            }
+        },
+        [reviewTree, setVariationNodeId]
+    );
 
-    const handlePreviousMove = useCallback(() => {
-        captionCommittedMoveIndexRef.current = null;
-        setVisibleMoveCount((currentCount) => Math.max(0, currentCount - 1));
-    }, []);
+    // |< and >| jump between the start, the selected player's key moments and the end
+    const previousStopId = previousStop(reviewTree, currentNodeId);
+    const nextStopId = nextStop(reviewTree, currentNodeId);
+    const previousNodeId = previousNode(reviewTree, currentNodeId);
+    const nextNodeId = nextNode(reviewTree, currentNodeId);
+    const hasKeyMoments = reviewTree.stops.length > 2;
 
-    const handleNextMove = useCallback(() => {
-        captionCommittedMoveIndexRef.current = null;
-        setVisibleMoveCount((currentCount) =>
-            Math.min(share.gameState.moves.length, currentCount + 1)
-        );
-    }, [share.gameState.moves.length]);
-
-    const handleJumpToEnd = useCallback(() => {
-        captionCommittedMoveIndexRef.current = null;
-        setVisibleMoveCount(share.gameState.moves.length);
-    }, [share.gameState.moves.length]);
+    const handleJumpToStart = useCallback(
+        () => goToNode(previousStopId),
+        [goToNode, previousStopId]
+    );
+    const handlePreviousMove = useCallback(
+        () => goToNode(previousNodeId),
+        [goToNode, previousNodeId]
+    );
+    const handleNextMove = useCallback(
+        () => goToNode(nextNodeId),
+        [goToNode, nextNodeId]
+    );
+    const handleJumpToEnd = useCallback(
+        () => goToNode(nextStopId),
+        [goToNode, nextStopId]
+    );
+    const currentInfo = nodeInfo(reviewTree.tree, currentNodeId);
 
     const handlePreviewCaptionMove = useCallback((moveIndex: number) => {
         setVisibleMoveCount(moveIndex + 1);
@@ -479,7 +550,10 @@ export default function ShareGoBoard({
                                     loaded={reviewLoaded}
                                     blackPlayerName={share.blackPlayerName}
                                     whitePlayerName={share.whitePlayerName}
+                                    side={reviewSide}
+                                    onSideChange={setReviewSide}
                                     onGoToMove={(moveNumber) => {
+                                        setVariationNodeId(null);
                                         setVisibleMoveCount(
                                             Math.max(0, Math.min(moveNumber, share.gameState.moves.length))
                                         );
@@ -496,6 +570,20 @@ export default function ShareGoBoard({
                         confirmLabel={t("createVariation")}
                         onCancel={handleCancelVariation}
                         onConfirm={handleConfirmVariation}
+                    />
+                ) : null}
+                {!pendingVariationInput &&
+                capturedVariationCaptionEntries.length === 0 ? (
+                    <ReviewTreeOverlay
+                        reviewTree={reviewTree}
+                        currentId={currentNodeId}
+                        info={currentInfo}
+                        showTree={hasVariations(reviewTree)}
+                        collapsed={commentCollapsed}
+                        onToggleComment={() => setCommentCollapsed((c) => !c)}
+                        onSelect={goToNode}
+                        belowHeaderButton={isOverlayHeader}
+                        boardRef={gobanWrapperRef}
                     />
                 ) : null}
                 {!pendingVariationInput ? (
@@ -527,6 +615,11 @@ export default function ShareGoBoard({
                     boardReady={boardReady}
                     totalMoveCount={share.gameState.moves.length}
                     visibleMoveCount={visibleMoveCount}
+                    canJumpBack={previousStopId !== null}
+                    canStepBack={previousNodeId !== null}
+                    canStepForward={nextNodeId !== null}
+                    canJumpForward={nextStopId !== null}
+                    jumpsToKeyMoments={hasKeyMoments}
                 />
                 <div
                     ref={gobanWrapperRef}

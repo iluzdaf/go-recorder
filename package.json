@@ -20,6 +20,7 @@
     "@google-cloud/firestore": "^9.4.1",
     "@openai/codex": "^0.133.0",
     "@sabaki/go-board": "^1.4.3",
+    "@sabaki/immutable-gametree": "^1.10.0",
     "@sabaki/shudan": "^1.7.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/oidc": "^6.0.0",

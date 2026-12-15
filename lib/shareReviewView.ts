@@ -44,7 +44,7 @@ function asArray(value: unknown): unknown[] {
 }
 
 // Key moments say why they were picked instead of carrying a title.
-const WHY_TITLES: Record<string, string> = {
+export const WHY_TITLES: Record<string, string> = {
     turning_point: "The turning point",
     biggest_swing: "The biggest swing",
     biggest_opening: "The costliest opening move",

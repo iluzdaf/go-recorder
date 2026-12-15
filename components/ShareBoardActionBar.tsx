@@ -34,6 +34,13 @@ type ShareBoardActionBarProps = {
     boardReady?: boolean;
     totalMoveCount: number;
     visibleMoveCount: number;
+    /** On a game tree, where each button can go; without them, the buttons follow the move count. */
+    canJumpBack?: boolean;
+    canStepBack?: boolean;
+    canStepForward?: boolean;
+    canJumpForward?: boolean;
+    /** |< and >| stop at the review's key moments on the way to the start and the end. */
+    jumpsToKeyMoments?: boolean;
 };
 
 export default function ShareBoardActionBar({
@@ -55,11 +62,22 @@ export default function ShareBoardActionBar({
     boardReady = true,
     totalMoveCount,
     visibleMoveCount,
+    canJumpBack,
+    canStepBack,
+    canStepForward,
+    canJumpForward,
+    jumpsToKeyMoments = false,
 }: ShareBoardActionBarProps) {
     const isAtStart = visibleMoveCount === 0;
     const isAtEnd = visibleMoveCount === totalMoveCount;
     const disableStartControls = !boardReady || isAtStart;
     const disableEndControls = !boardReady || isAtEnd;
+    const disableJumpBack = canJumpBack === undefined ? disableStartControls : !boardReady || !canJumpBack;
+    const disableStepBack = canStepBack === undefined ? disableStartControls : !boardReady || !canStepBack;
+    const disableStepForward = canStepForward === undefined ? disableEndControls : !boardReady || !canStepForward;
+    const disableJumpForward = canJumpForward === undefined ? disableEndControls : !boardReady || !canJumpForward;
+    const jumpBackLabel = jumpsToKeyMoments ? t("previousKeyMoment") : "Go to start";
+    const jumpForwardLabel = jumpsToKeyMoments ? t("nextKeyMoment") : "Go to end";
 
     return (
         <FloatingBoardActionBar
@@ -71,9 +89,9 @@ export default function ShareBoardActionBar({
                 type="button"
                 className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-950 hover:bg-zinc-100 disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:hover:bg-neutral-800"
                 onClick={onJumpToStart}
-                aria-label="Go to start"
-                title="Go to start"
-                disabled={disableStartControls}
+                aria-label={jumpBackLabel}
+                title={jumpBackLabel}
+                disabled={disableJumpBack}
             >
                 <SkipBack size={18} />
             </button>
@@ -83,7 +101,7 @@ export default function ShareBoardActionBar({
                 onClick={onPreviousMove}
                 aria-label="Previous move"
                 title="Previous move"
-                disabled={disableStartControls}
+                disabled={disableStepBack}
             >
                 <ChevronLeft size={18} />
             </button>
@@ -93,7 +111,7 @@ export default function ShareBoardActionBar({
                 onClick={onNextMove}
                 aria-label="Next move"
                 title="Next move"
-                disabled={disableEndControls}
+                disabled={disableStepForward}
             >
                 <ChevronRight size={18} />
             </button>
@@ -101,9 +119,9 @@ export default function ShareBoardActionBar({
                 type="button"
                 className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-950 hover:bg-zinc-100 disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:hover:bg-neutral-800"
                 onClick={onJumpToEnd}
-                aria-label="Go to end"
-                title="Go to end"
-                disabled={disableEndControls}
+                aria-label={jumpForwardLabel}
+                title={jumpForwardLabel}
+                disabled={disableJumpForward}
             >
                 <SkipForward size={18} />
             </button>

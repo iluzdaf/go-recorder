@@ -78,6 +78,11 @@
 - Share page review (`components/ShareReviewPanel.tsx`, `lib/shareReviewView.ts`)
   - The Details window has a Review tab: "not reviewed", then a waiting or progress message (parts ready out of 10) while the review runs, and each player's accuracy, moves by quality (count and share), win chance, summary, habits and key moments, and a moment's move number jumps the board there.
   - While the review runs, the page fetches it again every 15 s, so parts appear as the job writes them.
+- Share page game tree (`lib/reviewTree.ts`, `lib/treeLayout.ts`, `components/ReviewTreeOverlay.tsx`)
+  - The board walks a game tree (`@sabaki/immutable-gametree`): the shared moves, plus, for the player picked in the Review tab, each key moment's better line (branching before the move played) and what the move played allows (branching after it). Moves carry SGF properties: `N` for a moment's title, `C` for its note or a line move's comment, so games with their own variations and comments can use the same tree.
+  - |< and >| stop at the start, that player's key moments and the end; < and > step along the current line, into a variation and back out.
+  - The comment card (title and comment, ⌄ to hide the comment) and the tree strip float over the top of the board, or beside it when there is room; only the cards take taps. The strip shows only when the tree has variations; each branch takes the first free row below its parent.
+  - Tapping the board in a review variation starts a new variation draft from that position, as on the game.
 
 ## Local Recording
 

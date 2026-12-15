@@ -213,5 +213,12 @@
     "reviewLabel_good": "Good",
     "reviewLabel_inaccuracy": "Inaccuracy",
     "reviewLabel_mistake": "Mistake",
-    "reviewLabel_blunder": "Blunder"
+    "reviewLabel_blunder": "Blunder",
+    "previousKeyMoment": "Previous key moment, or the start",
+    "nextKeyMoment": "Next key moment, or the end",
+    "reviewTreeLabel": "Game tree",
+    "reviewTreeStart": "Start",
+    "reviewCommentLabel": "Comment",
+    "reviewCommentShow": "Show the comment",
+    "reviewCommentHide": "Hide the comment"
 }

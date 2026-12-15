@@ -17,6 +17,9 @@ importers:
       '@sabaki/go-board':
         specifier: ^1.4.3
         version: 1.4.3
+      '@sabaki/immutable-gametree':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@sabaki/shudan':
         specifier: ^1.7.1
         version: 1.7.1(preact@10.29.2)
@@ -741,6 +744,9 @@ packages:
 
   '@sabaki/go-board@1.4.3':
     resolution: {integrity: sha512-tXonP7vw7bYcXKSVrN1bhkb/QQi5EfTbDSflBffSp2iabbFbz4JyhEyw0ekbuwR0ntBq6iHky6BfCGF69Z4ttg==}
+
+  '@sabaki/immutable-gametree@1.10.0':
+    resolution: {integrity: sha512-t5eG/vxzkRTorOGbtJc8kCa04NIM9X/O0R+y+5nib69ZQ77mMxA4EqfTk0CG2d+Dehif0EJ4nuI5TXsYpt56bg==}
 
   '@sabaki/shudan@1.7.1':
     resolution: {integrity: sha512-wny2PbKAt2gET+6m/Ov5Q/0Xyjbz+UoV/z/eVMsq0rKVxH63/Gm5LDcxVkahbAdAZxKTsvxIjEPnIOSrDUmzNg==}
@@ -3505,6 +3511,8 @@ snapshots:
   '@rtsao/scc@1.1.0': {}
 
   '@sabaki/go-board@1.4.3': {}
+
+  '@sabaki/immutable-gametree@1.10.0': {}
 
   '@sabaki/shudan@1.7.1(preact@10.29.2)':
     dependencies:

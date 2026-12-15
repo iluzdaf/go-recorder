@@ -245,14 +245,24 @@ export default function ShareReviewPanel({
     blackPlayerName,
     whitePlayerName,
     onGoToMove,
+    side: sideProp,
+    onSideChange,
 }: {
     review: PublicReview | null;
     loaded: boolean;
     blackPlayerName: string | null;
     whitePlayerName: string | null;
     onGoToMove: (moveNumber: number) => void;
+    /** The player shown; the board's key moments follow it. Without it, the panel keeps its own. */
+    side?: ReviewSide;
+    onSideChange?: (side: ReviewSide) => void;
 }) {
-    const [side, setSide] = useState<ReviewSide>("B");
+    const [ownSide, setOwnSide] = useState<ReviewSide>("B");
+    const side = sideProp ?? ownSide;
+    const setSide = (next: ReviewSide) => {
+        setOwnSide(next);
+        onSideChange?.(next);
+    };
 
     if (!loaded) return <Notice busy>{t("reviewChecking")}</Notice>;
     if (!review) return <Notice>{t("reviewNone")}</Notice>;
