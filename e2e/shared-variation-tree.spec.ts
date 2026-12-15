@@ -53,5 +53,9 @@ test('a variation shared from a game shows as a branch of that game, linked back
     await expect(page.getByRole('link', { name: 'Open this variation' })).toHaveAttribute('href', `/shares/${childSlug}`)
 
     await page.getByRole('link', { name: 'Open this variation' }).click()
-    await expect(page.getByRole('link', { name: /Open the game/ })).toHaveAttribute('href', `/shares/${slug}`)
+    await page.waitForURL(`**/shares/${childSlug}`)
+    await page.locator('button[aria-label="Details"]').click()
+    await expect(page.getByRole('tab', { name: 'Review' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Go to the original game' }).click()
+    await page.waitForURL(`**/shares/${slug}`)
 })

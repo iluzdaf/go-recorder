@@ -85,9 +85,9 @@
   - Both lines carry the moment's title; blue is the better line, orange what the move played allows.
   - The moment's note is split by sentence (`placeNote`): a sentence that names numbered line moves ("1 at Q8", "2 at P2", "(second board)" for the line after the move) shows on the last of those moves in that line, where its numbers are on the board; "After <move played>" starts the part for the orange line; other sentences follow the one before, and the first ones stay on the move played.
   - |< and >| stop at the start, that player's key moments and the end; < and > step along the current line, into a variation and back out.
-  - The comment card (title and comment, ⌄ to hide the comment) and the tree strip float over the top of the board, or to its right when there is room (landscape); only the cards take taps. The strip hides its scroll bars. The strip shows only when the tree has variations; each branch takes the first free row below its parent.
+  - The comment card (title and comment, ⌄ to hide the comment) and the tree strip float over the top of the board, or to its right when there is room (landscape); only the cards take taps. The strip hides its scroll bars and is tall enough for five rows on a phone. The strip shows only when the tree has variations; each branch takes the first free row below its parent.
   - Tapping the board in a review variation starts a new variation draft from that position, as on the game.
-  - Variations shared from the game appear as grey branches ("A shared variation", with a link to open it); ones that start alike share their first moves. A shared variation's page links back to its game.
+  - Variations shared from the game appear as grey branches ("A shared variation", with a link to open it); ones that start alike share their first moves. A shared variation's Details → Share tab has "Go to the original game". The Review tab is only on shared games, not on shared drafts or variations.
 
 ## Local Recording
 

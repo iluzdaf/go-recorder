@@ -63,7 +63,7 @@ export function TreeStrip({
             ref={scrollRef}
             role="group"
             aria-label={t("reviewTreeLabel")}
-            className={`pointer-events-auto ${tall ? "max-h-40" : "max-h-[3.6rem]"} overflow-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95`}
+            className={`pointer-events-auto ${tall ? "max-h-48" : "max-h-[6.2rem]"} overflow-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95`}
         >
             <svg width={width} height={height} className="block" style={{ minWidth: width }}>
                 {layout.nodes.map((n) =>
@@ -187,7 +187,6 @@ export default function ReviewTreeOverlay({
     onSelect,
     belowHeaderButton = false,
     boardRef,
-    parentSlug = null,
 }: {
     reviewTree: ReviewTree;
     currentId: number;
@@ -200,13 +199,11 @@ export default function ReviewTreeOverlay({
     belowHeaderButton?: boolean;
     /** The board, so the cards can sit to its right when there is room, instead of over its top edge. */
     boardRef?: RefObject<HTMLElement | null>;
-    /** On a shared variation: the shared game it was made from. */
-    parentSlug?: string | null;
 }) {
     const rootRef = useRef<HTMLDivElement>(null);
     const [sideWidth, setSideWidth] = useState<number | null>(null);
     const hasCard = Boolean(info.title || info.comment || info.sharedSlug);
-    const shown = showTree || hasCard || Boolean(parentSlug);
+    const shown = showTree || hasCard;
 
     useEffect(() => {
         const area = rootRef.current?.parentElement;
@@ -234,14 +231,6 @@ export default function ReviewTreeOverlay({
                     : `pointer-events-none absolute left-1/2 ${belowHeaderButton ? "top-16" : "top-2"} z-10 flex w-[min(calc(100%-1rem),36rem)] -translate-x-1/2 flex-col gap-1.5`
             }
         >
-            {parentSlug ? (
-                <a
-                    href={`/shares/${parentSlug}`}
-                    className="pointer-events-auto self-start rounded-full border border-zinc-200 bg-white/95 px-3 py-1.5 text-sm font-medium text-zinc-950 underline-offset-2 shadow-lg hover:underline dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-white"
-                >
-                    {t("sharedVariationParent")}
-                </a>
-            ) : null}
             {hasCard ? <CommentCard info={info} collapsed={collapsed} onToggle={onToggleComment} tall={sideWidth !== null} /> : null}
             {showTree ? (
                 <TreeStrip reviewTree={reviewTree} currentId={currentId} stops={reviewTree.stops} onSelect={onSelect} tall={sideWidth !== null} />

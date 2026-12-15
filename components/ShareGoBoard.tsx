@@ -571,7 +571,13 @@ export default function ShareGoBoard({
                         qrCodeDataUrl={shareQrCodeDataUrl}
                         showSharePageLink={false}
                         sharePath={sharePath}
+                        parentGamePath={
+                            share.draftKind === "variation" && share.parentShareSlug
+                                ? `/shares/${share.parentShareSlug}`
+                                : null
+                        }
                         reviewContent={
+                            share.sourceKind !== "game" ? undefined : (
                             <ShareReviewPanel
                                     review={review}
                                     loaded={reviewLoaded}
@@ -580,6 +586,7 @@ export default function ShareGoBoard({
                                     side={reviewSide}
                                     onSideChange={setReviewSide}
                                 />
+                            )
                         }
                     />
                 ) : null}
@@ -604,7 +611,6 @@ export default function ShareGoBoard({
                         onSelect={goToNode}
                         belowHeaderButton={isOverlayHeader}
                         boardRef={gobanWrapperRef}
-                        parentSlug={share.draftKind === "variation" ? share.parentShareSlug : null}
                     />
                 ) : null}
                 {!pendingVariationInput ? (

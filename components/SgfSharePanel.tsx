@@ -43,6 +43,8 @@ type SgfSharePanelProps = {
     }) => void;
     // Review tab, shown only when there is a review
     reviewContent?: ReactNode;
+    /** On a shared variation: the page of the shared game it was made from. */
+    parentGamePath?: string | null;
     // Share tab
     canShareGame: boolean;
     isCreating: boolean;
@@ -69,6 +71,7 @@ export default function SgfSharePanel({
     whitePlayerName,
     onSaveSgfMetadata,
     reviewContent,
+    parentGamePath = null,
     canShareGame,
     isCreating,
     message,
@@ -417,6 +420,21 @@ export default function SgfSharePanel({
                                         >
                                             <Link2 size={16} />
                                             <span>{t("goToSharePage")}</span>
+                                        </button>
+                                    ) : null}
+                                    {parentGamePath ? (
+                                        <button
+                                            type="button"
+                                            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-950 hover:bg-zinc-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:hover:bg-neutral-800"
+                                            onClick={() => {
+                                                navigateWithinApp({
+                                                    path: parentGamePath,
+                                                    push: router.push,
+                                                });
+                                            }}
+                                        >
+                                            <Link2 size={16} />
+                                            <span>{t("sharedVariationParent")}</span>
                                         </button>
                                     ) : null}
                                 </>
