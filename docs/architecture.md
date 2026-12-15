@@ -51,6 +51,8 @@
   - The pause switch (`review_settings/main`); owner only.
 - `/api/shares/[slug]/review`
   - A shared game's review as far as it has got: status and parts, never the SGF, cost or error text; 404 when there is none.
+- `/api/shares/[slug]/variations`
+  - The variations shared from this game (`parent_share_slug`), each with its slug, the move it branches after and its own moves; each branches where its moves first leave the game's, at or before the move it was made from, since one made inside a review line records a later move; ones with another board or setup are left out (`lib/sharedVariations.ts`).
 - `/changelog`
   - Displays release notes.
 - `/privacy`
@@ -76,8 +78,17 @@
   - Game shares of at least 30 moves, newest version per game, newest first, until any version is approved.
   - Reviews live in the `reviews` collection, one document per share slug.
 - Share page review (`components/ShareReviewPanel.tsx`, `lib/shareReviewView.ts`)
-  - The Details window has a Review tab: "not reviewed", then a waiting or progress message (parts ready out of 10) while the review runs, and each player's accuracy, moves by quality (count and share), win chance, summary, habits and key moments, and a moment's move number jumps the board there.
+  - The Details window has a Review tab: "not reviewed", then a waiting or progress message (parts ready out of 10) while the review runs, and each player's accuracy, moves by quality (count and share), win chance, summary and habits. The key moments are on the board itself (below).
   - While the review runs, the page fetches it again every 15 s, so parts appear as the job writes them.
+- Share page game tree (`lib/reviewTree.ts`, `lib/treeLayout.ts`, `components/ReviewTreeOverlay.tsx`)
+  - The board walks a game tree (`@sabaki/immutable-gametree`): the shared moves, plus, for the player picked in the Review tab, each key moment's better line (branching before the move played) and what the move played allows (branching after it). Moves carry SGF properties: `N` for a moment's title, `C` for a comment, `LB` for labels on points (shown on that move only, e.g. numbers for earlier moves a comment names), so games with their own variations, comments and labels can use the same tree.
+  - Both lines carry the moment's title; blue is the better line, orange what the move played allows.
+  - The moment's note is split by sentence (`placeNote`): a sentence that names numbered line moves ("1 at Q8", "2 at P2", "(second board)" for the line after the move) shows on the last of those moves in that line, where its numbers are on the board; "After <move played>" starts the part for the orange line; other sentences follow the one before, and the first ones stay on the move played.
+  - |< and >| stop at the start, that player's key moments and the end; < and > step along the current line, into a variation and back out.
+  - The comment card (title and comment, ⌄ to hide the comment) and the tree strip sit below the board, just above the navigation bar, or to its right when the area is wide enough (landscape). Below the board they keep their height free (`reservedBottom` in `useBoardGeometry`), so the board moves up and nothing covers it. The strip only shows where you are and scrolls itself; it takes no taps. It shows only when the tree has variations; each branch takes the first free row below its parent.
+  - The navigation bar's Next variation button (`nextLine`) cycles through the lines at a game move: the move, the lines played instead of it (the better line, shared variations), then the lines after it (what the move allows), and back to the game. From inside a line it moves to the next line beside it.
+  - Tapping the board in a review variation starts a new variation draft from that position, as on the game.
+  - Variations shared from the game appear as grey branches that follow any moves already in the tree (the game's, a review line's, another shared variation's) and branch where they differ; Next variation reaches lines that branch off other lines too. They have no card; Details → Variations lists them with a link to each. A shared variation's Details → Share tab has "Go to the original game". Details tabs scroll by swiping although they sit over the board. The Review tab is only on shared games, not on shared drafts or variations.
 
 ## Local Recording
 

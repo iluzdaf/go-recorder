@@ -81,3 +81,22 @@ export async function findShareRow(slug: string): Promise<ShareRow | null> {
 
     return shareDocumentToRow(snapshot.data() as ShareDocument);
 }
+
+// Shared variations made from a shared game (draft_kind "variation" with this parent), oldest first. One equality
+// filter, so Firestore's automatic single-field index serves it; sorting is done here.
+export async function listVariationShareRows(parentSlug: string, limit = 50): Promise<ShareRow[]> {
+    if (!SLUG_PATTERN.test(parentSlug)) {
+        return [];
+    }
+
+    const snapshot = await getFirestore()
+        .collection(SHARES_COLLECTION)
+        .where("parent_share_slug", "==", parentSlug)
+        .limit(limit)
+        .get();
+
+    return snapshot.docs
+        .map((doc) => shareDocumentToRow(doc.data() as ShareDocument))
+        .filter((row) => row.draft_kind === "variation" && typeof row.base_move_count === "number")
+        .sort((a, b) => a.created_at.localeCompare(b.created_at));
+}

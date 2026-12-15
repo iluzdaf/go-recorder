@@ -160,7 +160,7 @@ function MoveLabels({ labels }: { labels: Record<string, number> }) {
     );
 }
 
-function SideReview({ view, onGoToMove }: { view: ReviewSideView; onGoToMove: (moveNumber: number) => void }) {
+function SideReview({ view }: { view: ReviewSideView }) {
     return (
         <div className="flex flex-col gap-4">
             {view.rank ? (
@@ -201,35 +201,6 @@ function SideReview({ view, onGoToMove }: { view: ReviewSideView; onGoToMove: (m
                     </ul>
                 </section>
             ) : null}
-            {view.moments.length > 0 ? (
-                <section className="flex flex-col gap-2">
-                    <h3 className="text-sm font-semibold">{t("reviewMoments")}</h3>
-                    <ol className="flex flex-col gap-2">
-                        {view.moments.map((m) => (
-                            <li
-                                key={m.moveNumber}
-                                className="rounded border border-zinc-200 p-2 text-sm dark:border-neutral-700"
-                            >
-                                <button
-                                    type="button"
-                                    onClick={() => onGoToMove(m.moveNumber)}
-                                    className="text-left font-medium underline"
-                                >
-                                    {t("reviewMove")} {m.moveNumber}
-                                    {m.title ? `: ${m.title}` : ""}
-                                </button>
-                                {m.played && m.better ? (
-                                    <p className="text-zinc-600 dark:text-zinc-400">
-                                        {t("reviewPlayed")} {m.played} · {t("reviewBetter")} {m.better}
-                                        {m.pointLoss !== null ? ` · ${m.pointLoss.toFixed(1)} ${t("reviewPoints")}` : ""}
-                                    </p>
-                                ) : null}
-                                {m.note ? <p className="mt-1 leading-6">{m.note}</p> : null}
-                            </li>
-                        ))}
-                    </ol>
-                </section>
-            ) : null}
         </div>
     );
 }
@@ -244,15 +215,23 @@ export default function ShareReviewPanel({
     loaded,
     blackPlayerName,
     whitePlayerName,
-    onGoToMove,
+    side: sideProp,
+    onSideChange,
 }: {
     review: PublicReview | null;
     loaded: boolean;
     blackPlayerName: string | null;
     whitePlayerName: string | null;
-    onGoToMove: (moveNumber: number) => void;
+    /** The player shown; the board's key moments follow it. Without it, the panel keeps its own. */
+    side?: ReviewSide;
+    onSideChange?: (side: ReviewSide) => void;
 }) {
-    const [side, setSide] = useState<ReviewSide>("B");
+    const [ownSide, setOwnSide] = useState<ReviewSide>("B");
+    const side = sideProp ?? ownSide;
+    const setSide = (next: ReviewSide) => {
+        setOwnSide(next);
+        onSideChange?.(next);
+    };
 
     if (!loaded) return <Notice busy>{t("reviewChecking")}</Notice>;
     if (!review) return <Notice>{t("reviewNone")}</Notice>;
@@ -274,7 +253,6 @@ export default function ShareReviewPanel({
             {view ? (
                 <SideReview
                     view={view}
-                    onGoToMove={onGoToMove}
                 />
             ) : (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">

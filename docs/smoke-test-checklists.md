@@ -120,6 +120,9 @@
 - Confirm copy-link feedback appears inside the Details panel.
 - Open the generated `/shares/[slug]` page.
 - Confirm the shared position is immutable from the viewer.
+- On a reviewed share, confirm |< and >| stop at the start, each key moment of the player picked in Details → Review, and the end, and that switching the player there changes the stops.
+- At a key moment, confirm the comment card shows the moment's title and note, and the tree strip shows the better line and what the move allows; press Next variation to enter the better line, step through it with < and >, press it again for the next line (shared variations, then what the move allows after › once), and hide the comment with ⌄. On a phone, confirm the comment and tree sit between the board and the bar without covering the board.
+- On a phone, confirm the cards don't cover the header button and the board can still be tapped around them.
 - Confirm captions, move labels, and controls match the task expectations.
 - Edit the original game or draft after sharing.
 - Confirm the post-share edit warning appears.
