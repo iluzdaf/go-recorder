@@ -47,8 +47,9 @@ test('a variation shared from a game shows as a branch of that game, linked back
     await page.goto(`/shares/${slug}`)
     const tree = page.getByRole('group', { name: 'Game tree' })
     await expect(tree).toBeVisible()
-    // the branch's dot sits on the second row, after move 6
-    await tree.locator('rect[x="126"][y="18"]').click()
+    // step to move 7: the shared variation is played instead of it
+    for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Previous move' }).click()
+    await page.getByRole('button', { name: 'Next variation' }).click()
     await expect(page.getByText('A shared variation')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open this variation' })).toHaveAttribute('href', `/shares/${childSlug}`)
 

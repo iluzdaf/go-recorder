@@ -16,6 +16,8 @@ type UseBoardGeometryOptions = {
     rows?: number;
     measureGrid?: boolean;
     showCoordinates?: boolean;
+    /** Pixels at the bottom of the board area kept for something below the board, such as the review's comment. */
+    reservedBottom?: number;
 };
 
 export default function useBoardGeometry({
@@ -24,6 +26,7 @@ export default function useBoardGeometry({
     rows,
     measureGrid = false,
     showCoordinates = true,
+    reservedBottom = 0,
 }: UseBoardGeometryOptions) {
     const boardAreaRef = useRef<HTMLDivElement | null>(null);
     const gobanWrapperRef = useRef<HTMLDivElement | null>(null);
@@ -73,7 +76,7 @@ export default function useBoardGeometry({
                 rows,
                 showCoordinates,
                 width,
-                height,
+                height: Math.max(0, height - reservedBottom),
             });
 
             setVertexSize((currentVertexSize) =>
@@ -113,7 +116,7 @@ export default function useBoardGeometry({
                 window.cancelAnimationFrame(animationFrameId);
             }
         };
-    }, [boardSize, columns, rows, measureGrid, showCoordinates]);
+    }, [boardSize, columns, rows, measureGrid, showCoordinates, reservedBottom]);
 
     return {
         boardAreaRef,

@@ -9,6 +9,7 @@ import {
     mainIndexOf,
     movesTo,
     nextNode,
+    nextLine,
     nextStop,
     nodeInfo,
     placeNote,
@@ -156,6 +157,13 @@ describe("moving through the tree", () => {
         expect(previousStop(rt, after1)).toBe(mainIds[3]);
         expect(nextStop(rt, better2)).toBe(mainIds[5]);
         expect(nextStop(rt, after1)).toBe(mainIds[5]);
+    });
+
+    it("cycles through the lines at a move: the game, the better line, what the move allows, and back", () => {
+        expect(nextLine(rt, mainIds[3])).toBe(better1);
+        expect(nextLine(rt, better2)).toBe(after1);
+        expect(nextLine(rt, after1)).toBe(mainIds[3]);
+        expect(nextLine(rt, mainIds[1])).toBeNull();
     });
 });
 

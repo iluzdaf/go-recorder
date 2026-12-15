@@ -222,5 +222,6 @@
     "reviewCommentShow": "Show the comment",
     "reviewCommentHide": "Hide the comment",
     "sharedVariationOpen": "Open this variation",
-    "sharedVariationParent": "Go to the original game"
+    "sharedVariationParent": "Go to the original game",
+    "nextVariation": "Next variation"
 }

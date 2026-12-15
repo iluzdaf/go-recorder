@@ -1,9 +1,10 @@
 "use client";
 
-// The review's comment and the game tree, floating over the top of the shared board. Only the two cards take taps,
-// so the board around them still works.
+// The review's comment and the game tree, floating below the shared board, just above the navigation bar (or to its
+// right when there is room). The tree only shows where you are: the bar's buttons move through it, so nothing here
+// needs a tap except the comment's ⌄.
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { t } from "../lib/i18n";
 import type { ReviewTree, TreeNodeInfo } from "../lib/reviewTree";
@@ -32,13 +33,11 @@ export function TreeStrip({
     reviewTree,
     currentId,
     stops,
-    onSelect,
     tall = false,
 }: {
     reviewTree: ReviewTree;
     currentId: number;
     stops: number[];
-    onSelect: (id: number) => void;
     /** Beside the board there is room for more rows. */
     tall?: boolean;
 }) {
@@ -63,7 +62,7 @@ export function TreeStrip({
             ref={scrollRef}
             role="group"
             aria-label={t("reviewTreeLabel")}
-            className={`pointer-events-auto ${tall ? "max-h-48" : "max-h-[6.2rem]"} board-overlay-scroll overflow-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95`}
+            className={`${tall ? "max-h-48" : "max-h-[3.6rem]"} overflow-hidden rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95`}
         >
             <svg width={width} height={height} className="block" style={{ minWidth: width }}>
                 {layout.nodes.map((n) =>
@@ -98,18 +97,6 @@ export function TreeStrip({
                                     : KIND_CLASS[n.kind] ?? KIND_CLASS.other
                             }
                         />
-                        {/* a wider invisible target, so a dot is easy to tap */}
-                        <rect
-                            x={n.x * STEP}
-                            y={n.y * STEP}
-                            width={STEP}
-                            height={STEP}
-                            fill="transparent"
-                            className="cursor-pointer"
-                            onClick={() => onSelect(n.id)}
-                        >
-                            <title>{n.x === 0 ? t("reviewTreeStart") : String(n.x)}</title>
-                        </rect>
                     </g>
                 ))}
             </svg>
@@ -184,9 +171,7 @@ export default function ReviewTreeOverlay({
     showTree,
     collapsed,
     onToggleComment,
-    onSelect,
-    belowHeaderButton = false,
-    boardRef,
+    onReserveBottom,
 }: {
     reviewTree: ReviewTree;
     currentId: number;
@@ -194,46 +179,55 @@ export default function ReviewTreeOverlay({
     showTree: boolean;
     collapsed: boolean;
     onToggleComment: () => void;
-    onSelect: (id: number) => void;
-    /** Leave room for the floating header button in the top left corner. */
-    belowHeaderButton?: boolean;
-    /** The board, so the cards can sit to its right when there is room, instead of over its top edge. */
-    boardRef?: RefObject<HTMLElement | null>;
+    /** Told how much room the cards take below the board, so the board can sit above them (0 beside it). */
+    onReserveBottom?: (pixels: number) => void;
 }) {
     const rootRef = useRef<HTMLDivElement>(null);
     const [sideWidth, setSideWidth] = useState<number | null>(null);
     const hasCard = Boolean(info.title || info.comment || info.sharedSlug);
     const shown = showTree || hasCard;
 
+    // beside the board when the area is wide enough for a square board and the cards; the board's own size depends
+    // on the room kept below it, so it is not measured here
     useEffect(() => {
-        const area = rootRef.current?.parentElement;
-        const board = boardRef?.current;
-        if (!area || !board || typeof ResizeObserver === "undefined") return;
+        const root = rootRef.current;
+        const area = root?.parentElement;
+        if (!root || !area || typeof ResizeObserver === "undefined") return;
         const measure = () => {
-            const side = (area.clientWidth - board.getBoundingClientRect().width) / 2;
-            setSideWidth(side >= SIDE_MIN ? side : null);
+            const side = (area.clientWidth - Math.min(area.clientWidth, area.clientHeight)) / 2;
+            const docked = side >= SIDE_MIN;
+            setSideWidth(docked ? side : null);
+            onReserveBottom?.(docked ? 0 : Math.ceil(area.clientHeight - root.offsetTop + 8));
         };
         const observer = new ResizeObserver(measure);
         observer.observe(area);
-        observer.observe(board);
+        observer.observe(root);
         return () => observer.disconnect();
-    }, [boardRef, shown]);
+    }, [onReserveBottom, shown]);
+
+    useEffect(() => {
+        if (!shown) onReserveBottom?.(0);
+    }, [onReserveBottom, shown]);
 
     if (!shown) return null;
 
     return (
         <div
             ref={rootRef}
-            style={sideWidth ? { right: 12, top: 16, width: Math.min(sideWidth - 24, 448) } : undefined}
+            style={
+                sideWidth
+                    ? { right: 12, top: 16, width: Math.min(sideWidth - 24, 448) }
+                    : { bottom: "calc(4.75rem + env(safe-area-inset-bottom))" }
+            }
             className={
                 sideWidth
                     ? "pointer-events-none absolute z-10 flex flex-col gap-1.5"
-                    : `pointer-events-none absolute left-1/2 ${belowHeaderButton ? "top-16" : "top-2"} z-10 flex w-[min(calc(100%-1rem),36rem)] -translate-x-1/2 flex-col gap-1.5`
+                    : `pointer-events-none absolute left-1/2 z-10 flex w-[min(calc(100%-1rem),36rem)] -translate-x-1/2 flex-col gap-1.5`
             }
         >
             {hasCard ? <CommentCard info={info} collapsed={collapsed} onToggle={onToggleComment} tall={sideWidth !== null} /> : null}
             {showTree ? (
-                <TreeStrip reviewTree={reviewTree} currentId={currentId} stops={reviewTree.stops} onSelect={onSelect} tall={sideWidth !== null} />
+                <TreeStrip reviewTree={reviewTree} currentId={currentId} stops={reviewTree.stops} tall={sideWidth !== null} />
             ) : null}
         </div>
     );

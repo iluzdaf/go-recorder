@@ -52,6 +52,7 @@ import {
     hasVariations,
     movesTo,
     nextNode,
+    nextLine,
     nextStop,
     nodeInfo,
     previousNode,
@@ -166,6 +167,8 @@ function useSharedVariations(slug: string) {
     return variations;
 }
 
+const HEADER_BUTTON_ROOM = 56;
+
 export default function ShareGoBoard({
     share,
     onReady,
@@ -178,6 +181,8 @@ export default function ShareGoBoard({
     const { activeBoardThemeClassName, showBoardCoordinates } =
         useBoardDisplaySettings();
     const { isOverlayHeader } = useHeaderVisibility();
+    // room below the board kept for the review's comment and tree, so they don't cover it
+    const [reservedBottom, setReservedBottom] = useState(0);
     const { setHeaderMenuIcon } = useHeaderMenuIcon();
     const positionView = getShareBoardPositionView(share);
     const displayBoardSize = getPositionViewDisplaySize({
@@ -198,6 +203,8 @@ export default function ShareGoBoard({
         rows: displayRange?.rows,
         measureGrid: true,
         showCoordinates: showBoardCoordinates,
+        // with the comment below, the board moves up; keep it clear of the floating header button too
+        reservedBottom: reservedBottom > 0 && isOverlayHeader ? reservedBottom + HEADER_BUTTON_ROOM : reservedBottom,
     });
     const actionBar = useActionBarDrag();
     const [shareMenuStatus, setShareMenuStatus] = useState<string | null>(null);
@@ -493,6 +500,8 @@ export default function ShareGoBoard({
     const nextStopId = nextStop(reviewTree, currentNodeId);
     const previousNodeId = previousNode(reviewTree, currentNodeId);
     const nextNodeId = nextNode(reviewTree, currentNodeId);
+    const nextLineId = nextLine(reviewTree, currentNodeId);
+    const treeHasVariations = hasVariations(reviewTree);
     const hasKeyMoments = reviewTree.stops.length > 2;
 
     const handleJumpToStart = useCallback(
@@ -506,6 +515,10 @@ export default function ShareGoBoard({
     const handleNextMove = useCallback(
         () => goToNode(nextNodeId),
         [goToNode, nextNodeId]
+    );
+    const handleNextLine = useCallback(
+        () => goToNode(nextLineId),
+        [goToNode, nextLineId]
     );
     const handleJumpToEnd = useCallback(
         () => goToNode(nextStopId),
@@ -551,6 +564,11 @@ export default function ShareGoBoard({
         >
             <div
                 ref={boardAreaRef}
+                style={
+                    reservedBottom > 0
+                        ? { paddingBottom: reservedBottom, paddingTop: isOverlayHeader ? HEADER_BUTTON_ROOM : 0 }
+                        : undefined
+                }
                 className="relative flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden overscroll-none p-0"
             >
                 {shareMenuOpen ? (
@@ -608,9 +626,7 @@ export default function ShareGoBoard({
                         showTree={hasVariations(reviewTree)}
                         collapsed={commentCollapsed}
                         onToggleComment={() => setCommentCollapsed((c) => !c)}
-                        onSelect={goToNode}
-                        belowHeaderButton={isOverlayHeader}
-                        boardRef={gobanWrapperRef}
+                        onReserveBottom={setReservedBottom}
                     />
                 ) : null}
                 {!pendingVariationInput ? (
@@ -647,6 +663,8 @@ export default function ShareGoBoard({
                     canStepForward={nextNodeId !== null}
                     canJumpForward={nextStopId !== null}
                     jumpsToKeyMoments={hasKeyMoments}
+                    onNextLine={treeHasVariations ? handleNextLine : undefined}
+                    canSwitchLine={nextLineId !== null}
                 />
                 <div
                     ref={gobanWrapperRef}

@@ -375,12 +375,41 @@ export function previousStop(rt: ReviewTree, id: number) {
     if (!rt.tree.onMainLine(id)) {
         const index = mainIndexOf(rt, id);
         const kind = rt.tree.get(id)?.data.GV?.[0];
-        const moment = rt.mainIds[kind === "better" ? index + 1 : index];
+        // "after" lines leave the game after the moment's move; the others are played instead of it
+        const moment = rt.mainIds[kind === "after" ? index : index + 1] ?? rt.mainIds[index];
         return moment ?? null;
     }
     const index = rt.mainIds.indexOf(id);
     const before = rt.stops.filter((stop) => rt.mainIds.indexOf(stop) < index);
     return before.length > 0 ? before[before.length - 1] : null;
+}
+
+/** The lines at a game move: the move itself, the lines played instead of it, then the lines after it. */
+function linesAt(rt: ReviewTree, anchor: number) {
+    const node = rt.tree.get(anchor);
+    if (!node) return [anchor];
+    const parent = node.parentId === null ? null : rt.tree.get(node.parentId);
+    const instead = (parent?.children ?? []).filter((c) => c.id !== anchor && !rt.tree.onMainLine(c.id));
+    const after = node.children.filter((c) => !rt.tree.onMainLine(c.id));
+    return [anchor, ...instead.map((c) => c.id), ...after.map((c) => c.id)];
+}
+
+/** The next line to look at near `id`, cycling back to the game: from a game move, the lines played instead of it
+ * and after it; from inside a line, the next of those beside it. Null when there is none. */
+export function nextLine(rt: ReviewTree, id: number) {
+    let anchor = id;
+    let root = id;
+    if (!rt.tree.onMainLine(id)) {
+        let node = rt.tree.get(id);
+        while (node && node.parentId !== null && !rt.tree.onMainLine(node.parentId)) node = rt.tree.get(node.parentId);
+        if (!node || node.parentId === null) return null;
+        root = node.id;
+        const mainChild = rt.mainIds[rt.mainIds.indexOf(node.parentId) + 1];
+        anchor = node.data.GV?.[0] === "after" || mainChild === undefined ? node.parentId : mainChild;
+    }
+    const lines = linesAt(rt, anchor);
+    if (lines.length < 2) return null;
+    return lines[(lines.indexOf(root) + 1) % lines.length];
 }
 
 export function hasVariations(rt: ReviewTree) {
