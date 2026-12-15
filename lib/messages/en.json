@@ -151,5 +151,19 @@
     "closeSgfEditor": "Close SGF editor",
     "komi": "Komi",
     "editAfterShareWarning": "A share was created from this position. Continuing will make the local board differ from the shared link.",
-    "continueEditing": "Continue"
+    "continueEditing": "Continue",
+    "adminTitle": "Review queue",
+    "adminKeyPrompt": "Enter the owner key to open the review queue on this device.",
+    "adminKeyLabel": "Owner key",
+    "adminUnlock": "Unlock",
+    "adminWrongKey": "That key isn't right.",
+    "adminNetworkError": "Couldn't reach the server. Check your connection and try again.",
+    "adminQueueIntro": "Shared games of 30 moves or more that aren't approved for a review yet, newest first.",
+    "adminQueueEmpty": "No games are waiting for a review.",
+    "adminQueueLoadFailed": "Couldn't load the review queue.",
+    "adminDecisionFailed": "Couldn't save the approval.",
+    "adminApprove": "Approve",
+    "adminMoves": "moves",
+    "adminVersions": "versions",
+    "adminUnknownPlayer": "Unknown"
 }

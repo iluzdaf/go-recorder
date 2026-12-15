@@ -1,0 +1,62 @@
+import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
+
+import SecondaryPageShell from "../../components/SecondaryPageShell";
+import OwnerKeyForm from "../../components/admin/OwnerKeyForm";
+import ReviewQueueList from "../../components/admin/ReviewQueueList";
+import { t } from "../../lib/i18n";
+import { isOwner, isOwnerAccessConfigured } from "../../lib/ownerAuth";
+import { buildReviewQueue, type ReviewQueueItem } from "../../lib/reviewQueue";
+import { listReviewDecisions } from "../../lib/reviewStore";
+import { listRecentShareRows } from "../../lib/shareStore";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+    title: t("adminTitle"),
+    robots: { index: false, follow: false },
+};
+
+// How many of the newest shares the queue looks through.
+const RECENT_SHARES_LIMIT = 300;
+
+async function loadQueue(): Promise<{ items: ReviewQueueItem[] } | { error: string }> {
+    try {
+        const [rows, decisions] = await Promise.all([
+            listRecentShareRows(RECENT_SHARES_LIMIT),
+            listReviewDecisions(),
+        ]);
+
+        return { items: buildReviewQueue(rows, decisions) };
+    } catch (error) {
+        return { error: error instanceof Error ? error.message : t("adminQueueLoadFailed") };
+    }
+}
+
+export default async function AdminPage() {
+    if (!isOwnerAccessConfigured()) {
+        notFound();
+    }
+
+    if (!isOwner(await cookies())) {
+        return (
+            <SecondaryPageShell title={t("adminTitle")}>
+                <OwnerKeyForm />
+            </SecondaryPageShell>
+        );
+    }
+
+    const queue = await loadQueue();
+
+    return (
+        <SecondaryPageShell title={t("adminTitle")}>
+            {"error" in queue ? (
+                <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+                    {t("adminQueueLoadFailed")} {queue.error}
+                </p>
+            ) : (
+                <ReviewQueueList items={queue.items} />
+            )}
+        </SecondaryPageShell>
+    );
+}

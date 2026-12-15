@@ -9,3 +9,4 @@ DETECTION_SERVICE_URL=https://go-board-detection-795978602142.asia-southeast1.ru
 
 # Secrets
 DETECTION_API_KEY=op://Development/go-recorder-prod/DETECTION_API_KEY
+OWNER_KEY=op://Development/go-recorder-prod/OWNER_KEY

@@ -69,6 +69,7 @@ describe("toCreateShareInput", () => {
             parentShareSlug: null,
             baseMoveCount: null,
             positionView: null,
+            sourceRecordId: "local-1",
         });
     });
 
@@ -90,6 +91,7 @@ describe("toCreateShareInput", () => {
             parentShareSlug: null,
             baseMoveCount: null,
             positionView: null,
+            sourceRecordId: null,
         });
     });
 
@@ -111,6 +113,7 @@ describe("toCreateShareInput", () => {
             parentShareSlug: null,
             baseMoveCount: null,
             positionView: null,
+            sourceRecordId: null,
         });
     });
 
@@ -200,6 +203,7 @@ describe("toCreateShareInput", () => {
                 rows: 6,
                 columns: 8,
             },
+            sourceRecordId: null,
         });
     });
 });
@@ -238,6 +242,7 @@ describe("createShareFromLocalGame", () => {
                     parentShareSlug: null,
                     baseMoveCount: null,
                     positionView: null,
+                    sourceRecordId: "local-1",
                 }),
             })
         );

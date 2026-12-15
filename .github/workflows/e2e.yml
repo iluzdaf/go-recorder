@@ -11,6 +11,7 @@ jobs:
     env:
       FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
       GCP_PROJECT_ID: demo-go-recorder
+      OWNER_KEY: local-owner-key-for-development-only-0000
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       DETECTION_SERVICE_URL: http://localhost:8000
 

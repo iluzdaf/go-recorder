@@ -5,7 +5,7 @@
 - Install the [1Password CLI](https://developer.1password.com/docs/cli/get-started/) and sign in.
 - Secrets live in the `Development` vault:
   - `go-recorder-local`: `DETECTION_API_KEY` (local/dev detection key)
-  - `go-recorder-prod`: `DETECTION_API_KEY`
+  - `go-recorder-prod`: `DETECTION_API_KEY`, `OWNER_KEY` (unlocks `/admin`; also set in Vercel)
 - Field names in 1Password must match the env var names exactly.
 - Create local template files (gitignored; not in the repo):
   - `.env.app.local.tpl` — no secrets; all plain values:
@@ -14,6 +14,7 @@
     GCP_PROJECT_ID=demo-go-recorder
     NEXT_PUBLIC_SITE_URL=http://localhost:3000
     DETECTION_SERVICE_URL=http://localhost:8000
+    OWNER_KEY=local-owner-key-for-development-only-0000
     ```
   - `.env.app.prod.tpl`:
     ```
