@@ -27,6 +27,9 @@ export type TreeNodeInfo = {
     number: number;
     title: string | null;
     comment: string | null;
+    /** SGF labels (LB) on this move: numbers or letters shown on points of the board, e.g. earlier moves a comment
+     * names by number. */
+    labels: { x: number; y: number; label: string }[];
 };
 
 type Json = Record<string, unknown>;
@@ -71,9 +74,58 @@ type ReviewMoment = {
     note: string | null;
     better: string[];
     after: string[];
-    betterComments: string[];
-    afterComments: string[];
 };
+
+export type PlacedNote = {
+    /** Sentences about the move played, shown on the game move. */
+    played: string;
+    /** Sentences that name numbered moves of a line, shown on that line's move with the highest number named, where
+     * every number they use is on the board. Indexed from 0 (move 1). */
+    better: string[];
+    after: string[];
+};
+
+const NUMBERED = /\b(\d{1,2}) at ([A-HJ-T]\d{1,2})\b/g;
+const SECOND_BOARD = /\s*\((?:on )?(?:the )?second board\)/gi;
+
+/**
+ * Where each sentence of a moment's note fits best on the game tree. A sentence that names numbered moves of a line
+ * ("1 at Q8", "2 at P2") goes on the last of those moves in that line, so its numbers are on the board; the rest
+ * stays on the move played. The note's "(second board)" marks the line after the move played.
+ */
+export function placeNote(note: string, better: string[], after: string[]): PlacedNote {
+    const out: PlacedNote = { played: "", better: better.map(() => ""), after: after.map(() => "") };
+    const add = (text: string, sentence: string) => (text ? `${text} ${sentence}` : sentence);
+    const sentences = note.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [];
+
+    for (const raw of sentences) {
+        const onSecond = SECOND_BOARD.test(raw);
+        SECOND_BOARD.lastIndex = 0;
+        const sentence = raw.replace(SECOND_BOARD, "").trim();
+        if (!sentence) continue;
+        let line: "better" | "after" | null = null;
+        let last = 0;
+        for (const [, num, point] of sentence.matchAll(NUMBERED)) {
+            const n = Number(num);
+            const fitsBetter = !onSecond && better[n - 1] === point;
+            const fitsAfter = after[n - 1] === point;
+            const here = fitsBetter ? "better" : fitsAfter ? "after" : null;
+            if (!here || (line && here !== line)) {
+                line = null;   // a number that fits no line, or both lines in one sentence: keep it with the move
+                last = 0;
+                break;
+            }
+            line = here;
+            last = Math.max(last, n);
+        }
+        if (line && last > 0) {
+            out[line][last - 1] = add(out[line][last - 1], sentence);
+        } else {
+            out.played = add(out.played, sentence);
+        }
+    }
+    return out;
+}
 
 function lineMoves(value: unknown, count: number): string[] {
     return asArray(value)
@@ -100,8 +152,6 @@ function readMoments(review: PublicReview, side: ReviewSide): ReviewMoment[] {
                 note: asText(asObject(m.note)?.text),
                 better: lineMoves(m.better_line, asCount(show?.better)),
                 after: lineMoves(m.after_line, asCount(show?.after)),
-                betterComments: asArray(m.better_comments).map((c) => asText(c) ?? ""),
-                afterComments: asArray(m.after_comments).map((c) => asText(c) ?? ""),
             });
         }
     }
@@ -168,16 +218,17 @@ export function buildReviewTree({
             const beforeId = mainIds[m.moveNumber - 1];
             if (playedId === undefined || beforeId === undefined) continue;
 
+            const placed = placeNote(m.note ?? "", m.better, m.after);
             const node = draft.get(playedId);
             if (node) {
                 if (m.title) node.data.N = [m.title];
-                if (m.note) node.data.C = [m.note];
+                if (placed.played) node.data.C = [placed.played];
             }
             momentIds.push(playedId);
 
             const mover = colorAfter(moves, m.moveNumber - 1, firstColor);
-            addLine(beforeId, m.better, m.betterComments, mover, "better", "The better move");
-            addLine(playedId, m.after, m.afterComments, other(mover), "after",
+            addLine(beforeId, m.better, placed.better, mover, "better", "The better move");
+            addLine(playedId, m.after, placed.after, other(mover), "after",
                 m.played ? `What ${m.played} allows` : "What the move played allows");
         }
     });
@@ -246,6 +297,12 @@ export function nodeInfo(tree: GameTree, id: number): TreeNodeInfo {
         number,
         title: titled?.data.N?.[0] !== undefined ? String(titled.data.N[0]) : null,
         comment: node?.data.C?.[0] !== undefined ? String(node.data.C[0]) : null,
+        labels: (node?.data.LB ?? []).flatMap((value) => {
+            const [point, label] = String(value).split(":");
+            const x = SGF_LETTERS.indexOf(point?.[0] ?? "");
+            const y = SGF_LETTERS.indexOf(point?.[1] ?? "");
+            return point?.length === 2 && x >= 0 && y >= 0 && label ? [{ x, y, label }] : [];
+        }),
     };
 }
 

@@ -11,6 +11,7 @@ import {
     nextNode,
     nextStop,
     nodeInfo,
+    placeNote,
     previousNode,
     previousStop,
 } from "../lib/reviewTree";
@@ -45,9 +46,10 @@ const review: PublicReview = {
                         better_line: line("E5", "D4", "F4"),
                         after_line: line("E5", "F5", "G5"),
                         show: { better: 2, after: 3 },
-                        better_comments: ["You take the centre at E5.", "White answers at D4."],
-                        after_comments: ["White takes E5.", "", "White extends at G5."],
-                        note: { lesson: "Centre first", text: "E5 was the bigger point." },
+                        note: {
+                            lesson: "Centre first",
+                            text: "Your move at C3 was too small. The better move is 1 at E5, and 2 at D4 can't cut. After C3, 1 at E5 (second board) takes the centre, and 3 at G5 seals it. Think big first.",
+                        },
                     },
                 ],
             },
@@ -86,19 +88,22 @@ describe("buildReviewTree", () => {
         const { tree, mainIds } = rt;
 
         // move 3 carries the moment's title and note
-        expect(nodeInfo(tree, mainIds[3])).toEqual({ kind: "main", number: 3, title: "The costliest opening move", comment: "E5 was the bigger point." });
+        expect(nodeInfo(tree, mainIds[3])).toMatchObject({ kind: "main", number: 3, title: "The costliest opening move", comment: "Your move at C3 was too small. Think big first." });
 
         // the better line hangs off move 2, as far as `show.better` says
         const better = tree.get(mainIds[2])!.children[1];
-        expect(better.data).toMatchObject({ B: ["ee"], N: ["The better move"], C: ["You take the centre at E5."] });
+        expect(better.data).toMatchObject({ B: ["ee"], N: ["The better move"] });
+        expect(better.data.C).toBeUndefined();
         expect(better.children).toHaveLength(1);
-        expect(nodeInfo(tree, better.children[0].id)).toEqual({ kind: "better", number: 2, title: "The better move", comment: "White answers at D4." });
+        expect(nodeInfo(tree, better.children[0].id)).toEqual({ kind: "better", number: 2, title: "The better move", comment: "The better move is 1 at E5, and 2 at D4 can't cut.", labels: [] });
         expect(better.children[0].children).toHaveLength(0);
 
         // what the move allows hangs off move 3, starting with the opponent; an empty comment is left out
         const after = tree.get(mainIds[3])!.children[1];
-        expect(after.data).toMatchObject({ W: ["ee"], N: ["What C3 allows"], C: ["White takes E5."] });
-        expect(after.children[0].data.C).toBeUndefined();
+        // the sentence naming 1 and 3 of the second line sits on its move 3, where both numbers are on the board
+        expect(after.data).toMatchObject({ W: ["ee"], N: ["What C3 allows"] });
+        expect(after.data.C).toBeUndefined();
+        expect(after.children[0].children[0].data.C).toEqual(["After C3, 1 at E5 takes the centre, and 3 at G5 seals it."]);
         expect(after.children[0].data.B).toEqual(["fe"]);
 
         // the other player's moments are not in the tree
@@ -151,5 +156,40 @@ describe("moving through the tree", () => {
         expect(previousStop(rt, after1)).toBe(mainIds[3]);
         expect(nextStop(rt, better2)).toBe(mainIds[5]);
         expect(nextStop(rt, after1)).toBe(mainIds[5]);
+    });
+});
+
+describe("placeNote", () => {
+    const better = ["Q8", "P2", "R1"];
+    const after = ["Q9", "E2"];
+
+    it("puts each sentence where its numbered moves are on the board, and the rest on the move played", () => {
+        const placed = placeNote(
+            "Your move at S4 captured nothing. The better move was 1 at Q8, which puts Q2 in atari! White replies with 2 at P2, and 3 at R1 captures R2. After S4, 1 at Q9 (second board) opens the right side. Look for bigger moves.",
+            better,
+            after
+        );
+        expect(placed).toEqual({
+            played: "Your move at S4 captured nothing. Look for bigger moves.",
+            better: ["The better move was 1 at Q8, which puts Q2 in atari!", "", "White replies with 2 at P2, and 3 at R1 captures R2."],
+            after: ["After S4, 1 at Q9 opens the right side.", ""],
+        });
+    });
+
+    it("keeps a sentence on the move played when its numbers fit no shown line, or both lines", () => {
+        const placed = placeNote("Then 4 at A1 follows. 1 at Q8 and 2 at E2 (second board) differ.", better, after);
+        expect(placed.played).toBe("Then 4 at A1 follows. 1 at Q8 and 2 at E2 differ.");
+        expect(placed.better.every((c) => c === "")).toBe(true);
+    });
+});
+
+describe("labels", () => {
+    it("reads SGF labels from a move", async () => {
+        const GameTree = (await import("@sabaki/immutable-gametree")).default;
+        let id = 0;
+        const tree = new GameTree().mutate((draft) => {
+            id = draft.appendNode(draft.root.id, { B: ["dd"], LB: ["cc:1", "dc:A", "zz"] })!;
+        });
+        expect(nodeInfo(tree, id).labels).toEqual([{ x: 2, y: 2, label: "1" }, { x: 3, y: 2, label: "A" }]);
     });
 });

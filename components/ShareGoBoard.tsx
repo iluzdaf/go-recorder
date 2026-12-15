@@ -313,6 +313,10 @@ export default function ShareGoBoard({
     } else if (share.draftKind !== "variation" && lastMove?.type === "play") {
         markerMap[lastMove.y][lastMove.x] = { type: "circle" };
     }
+    // labels a move carries (SGF LB), e.g. numbers for the earlier moves its comment names
+    for (const { x, y, label } of nodeInfo(reviewTree.tree, currentNodeId).labels) {
+        if (markerMap[y]?.[x] !== undefined) markerMap[y][x] = { type: "label", label };
+    }
     const capturedVariationCaptionEntries =
         share.draftKind === "variation" &&
         typeof share.baseMoveCount === "number"
