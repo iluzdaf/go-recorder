@@ -46,6 +46,10 @@
   - `groups.json` after safety, `sente.json` after sente: those moments, each with an intro line.
   - `summary.json` after summary: "how the game went", the habits to work on, what went well.
   - Written notes are added to their moments once the notes step has run.
+  - With a note, a moment also gets `better_comments` and `after_comments`: one entry per shown move of each line, blank unless that move needs explaining (`goreport/line_comments.py`).
+    - At most three comments a line, each tied to a fact the board check found (an atari, a capture, a cut, a connection, a protected cutting point), or the line's last move summing it up.
+    - Checked like the notes: no numbers or stats, only points on the board, no engine talk, no guessed intentions. Lines that fail every try are left without comments.
+    - Cached in `data/derived/line_comments/<game id>.json`, by move and a hash of the facts, the note and the rules.
   - Each moment gives the move, the better line, the line after the move played, and the points to mark or shade; the app replays the game's moves and draws the boards itself.
   - A part is written as soon as the steps behind it are done, so the review can fill in step by step. About 60 KB a side for a 145-move game.
   - No HTML is made any more.

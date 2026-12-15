@@ -1,8 +1,9 @@
-"""A short comment on every move of a moment's two lines, for the share page's game tree.
+"""Short comments on the moves of a moment's two lines that need explaining, for the share page's game tree.
 
 Each moment shows two variations: the better line (from the position before the move played) and what the move played
-allows (the opponent's best answer and what follows). The moment's own note explains the story; these comments go on
-each move of the two lines, so stepping through a variation reads like a teacher talking over the board.
+allows (the opponent's best answer and what follows). The moment's own note explains the story; a line move gets a
+comment only where something happens that the reader needs explained (a capture, an atari, a cut, a group saved),
+and stays blank otherwise.
 
 Written by the LLM (llm.py) from the same checked facts as the note, with the same checks: no statistics, no engine
 talk, and only points the board shows. Cached in data/derived/line_comments/<game_id>.json by move number and the
@@ -21,38 +22,39 @@ from .coach import check_numbers, coords_in, stones_on_boards
 from .coach_writer import ENGINE_TALK, level_words, stray_numbers
 
 def schema_for(n_better: int, n_after: int) -> dict[str, Any]:
-    """The answer's shape, with exactly one comment per move of each line."""
+    """The answer's shape, with exactly one entry per move of each line ("" for no comment)."""
     def line(n, what):
         return {"type": "array", "items": {"type": "string"}, "minItems": n, "maxItems": n,
-                "description": f"Exactly {n} comments, one for each move of {what}, in order"}
+                "description": f"Exactly {n} entries, one for each move of {what}, in order; \"\" for no comment"}
     return {"type": "object", "properties": {"better": line(n_better, "better_line"), "after": line(n_after, "after_line")},
             "required": ["better", "after"]}
 
 RULES = """You are a patient Go teacher writing for {level} player (call them "you"). The player made a costly move,
-and a teacher's note already explains it (below). Now write one short comment for EACH move of two lines, shown one
-move at a time on the board:
+and a teacher's note already explains it (below). The board now shows two lines, one move at a time:
 - better_line: what the player should have played instead, then the best replies. Move 1 is the better move.
 - after_line: what the player's move allows: the opponent's best answer, then the best play after it.
 
+Most moves need no comment: the stones and their numbers speak for themselves. Give "" for a move unless the reader
+needs it explained to follow what is happening: at most three moves per line, often fewer:
+- a move whose "does" holds something that matters: an atari, a capture, a cut, a connection that saves stones,
+  protecting a cutting point;
+- the move where the line's point becomes clear, tied to the note (for example the capture that shows why the
+  better move was bigger).
+Never comment just to say who plays where. Never repeat a point an earlier comment made.
+
 Use ONLY the facts given. Each move lists who plays it ("by": you or your opponent, and the colour) and what it
-verifiably does ("does"). For each move:
-- Say who plays it and where, then what matters about it: an atari, a capture, a connection, a cut, protecting a
-  cutting point, saving or attacking a group. Say it the way a teacher would, in your own words; never copy the
-  "does" phrases, and leave out ones that only say which stones it touches ("played directly against", "reaches
-  around", "solidly next to") unless that is the point.
-- If nothing in "does" matters, keep it to a few words ("White answers at A14."). Don't invent a reason.
-- Use the note to tie the line to the story: the first move of better_line says why it is better than the move
-  played; the last move of each line may say what the line shows.
-- Write "you" for the player's moves and "your opponent" or the colour for the other side's.
+verifiably does ("does"). In a comment, name the move's point and say what matters about it the way a teacher
+would, in your own words; never copy the "does" phrases. Don't invent a reason. Write "you" for the player's moves
+and "your opponent" or the colour for the other side's.
 - Don't guess intentions or judge: no "trying to", "takes control", "the initiative", "a good move", "a strong
   move", "a big move", unless "does" or the note says so.
 
 Writing rules:
-- 3 to 30 words each, short plain sentences.
+- A comment is 3 to 30 words, short plain sentences.
 - NO numbers or statistics: no point counts, percentages or win chances. The only digits allowed are coordinates.
 - Name only points on the board: the moves of the two lines, the move played, and stones already on the board.
 - Never mention KataGo, the engine or an AI, and don't hedge with "expects" or "prefers".
-- Return exactly as many comments as each line has moves.
+- Return exactly one entry per move of each line, "" where there is no comment.
 """
 
 _VOICE = Path(__file__).parent / "prompts" / "voice.md"
@@ -60,7 +62,8 @@ if _VOICE.exists():   # the same house voice as the notes; the rules above win
     RULES += ("\nVoice (the rules above win where they differ):\n" + _VOICE.read_text().split("\n", 1)[1])
 
 MIN_WORDS, MAX_WORDS = 3, 45
-GUESSING = re.compile(r"\btrying to\b|\btakes? control\b|\binitiative\b|\b(?:good|strong|big|great) move\b", re.I)
+MAX_PER_LINE = 3
+GUESSING = re.compile(r"\btrying to\b|\btak(?:e|es|ing) control\b|\binitiative\b|\b(?:good|strong|big|great) move\b", re.I)
 # Kifu-Sensei's contact phrases: true, but they read like a machine and say nothing about why the move matters
 MECHANICAL = re.compile(r"\breach(?:es|ing)? around\b|\bdirectly (?:against|challeng\w*|attack\w*)\b|"
                         r"\bsolidly next to\b|\bis played\b|\bdoes nothing\b", re.I)
@@ -125,14 +128,27 @@ def validate(answer: dict[str, Any], lf: dict[str, Any], f: dict[str, Any], note
         for m in lf[line]:
             shown |= set(coords_in(" ".join(m["does"]), f["size"]))
     for key in ("better", "after"):
+        written = sum(1 for c in answer[key] if c.strip())
+        if written > MAX_PER_LINE:
+            errs.append(f"{key} has {written} comments; keep only the {MAX_PER_LINE} moves that most need explaining "
+                        "and give \"\" for the rest")
+    for key, line in (("better", "better_line"), ("after", "after_line")):
         for i, text in enumerate(answer[key], 1):
+            text = text.strip()
+            if not text:
+                continue
             where = f"{key} comment {i}"
+            move = lf[line][i - 1]
+            if not (move["does"] or move["captures"]) and i != len(lf[line]) and not (key == "better" and i == 1):
+                errs.append(f"{where}: {move['point']} does nothing that needs explaining; give \"\"")
             words = len(text.split())
             if not MIN_WORDS <= words <= MAX_WORDS:
                 errs.append(f"{where} is {words} words; keep it 3 to 30")
             guess = GUESSING.findall(text)
             if guess:
                 errs.append(f"{where}: don't guess intentions or judge the move; remove: " + ", ".join(guess))
+            if "/" in text:
+                errs.append(f"{where}: write the points out in words, not with slashes")
             mech = MECHANICAL.findall(text)
             if mech:
                 errs.append(f"{where}: say why the move matters in plain words, or just who plays where; "
@@ -185,7 +201,8 @@ def write_comments(items: list[tuple[dict[str, Any], dict[str, Any]]], path: Pat
             if got is None:
                 log(f"  move {mv}: no line comments passed the checks ({feedback}); skipped")
                 continue
-            out[mv] = {"move_number": mv, "better": got["better"], "after": got["after"], "facts_hash": h,
+            out[mv] = {"move_number": mv, "better": [c.strip() for c in got["better"]],
+                       "after": [c.strip() for c in got["after"]], "facts_hash": h,
                        "author": author}
     finally:
         # keep what was written even when the LLM goes away part way, plus old comments not reached this time
