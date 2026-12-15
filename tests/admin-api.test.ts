@@ -4,7 +4,7 @@ const mockCookies = vi.hoisted(() => ({ value: undefined as string | undefined }
 const mockShareStore = vi.hoisted(() => ({ findShareRow: vi.fn() }));
 const mockReviewStore = vi.hoisted(() => ({
     saveReviewDecision: vi.fn(),
-    isReviewDecisionStatus: (value: unknown) => value === "approved" || value === "declined",
+    isReviewDecisionStatus: (value: unknown) => value === "approved",
 }));
 
 vi.mock("next/headers", () => ({
@@ -96,13 +96,13 @@ describe("POST /api/admin/reviews", () => {
         });
     });
 
-    it("rejects an unknown decision or a share that isn't a game", async () => {
+    it("rejects anything but an approval, and shares that aren't games", async () => {
         mockCookies.value = ownerCookieValue() ?? undefined;
 
-        expect((await decide(jsonRequest(url, { slug: "a1b2c3d4", decision: "maybe" }))).status).toBe(400);
+        expect((await decide(jsonRequest(url, { slug: "a1b2c3d4", decision: "declined" }))).status).toBe(400);
 
         mockShareStore.findShareRow.mockResolvedValueOnce({ slug: "d1", source_kind: "draft" });
-        expect((await decide(jsonRequest(url, { slug: "d1", decision: "declined" }))).status).toBe(404);
+        expect((await decide(jsonRequest(url, { slug: "d1", decision: "approved" }))).status).toBe(404);
         expect(mockReviewStore.saveReviewDecision).not.toHaveBeenCalled();
     });
 });

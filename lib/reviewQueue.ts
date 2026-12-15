@@ -1,11 +1,12 @@
 import type { ReviewDecision } from "./reviewStore";
 import type { ShareRow } from "./shareView";
 
-// Shared games waiting for the owner to approve or decline a review.
+// Shared games waiting for the owner to approve a review.
 //
 // - Only full games: drafts, positions and games under MIN_REVIEW_MOVES moves are left out.
 // - Re-shares of one edited game (same source_record_id) count once: the newest version stands for the game.
-// - A game with a decision on any of its versions is no longer waiting.
+// - A game approved on any of its versions is no longer waiting. Nothing is ever declined: unapproved games stay,
+//   newest first.
 export const MIN_REVIEW_MOVES = 30;
 
 export type ReviewQueueItem = {

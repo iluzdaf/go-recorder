@@ -2,11 +2,12 @@ import { Timestamp } from "@google-cloud/firestore";
 
 import { getFirestore } from "./firestore";
 
-// The owner's decision on reviewing a shared game, one document per share slug in "reviews".
-// Approving only records the decision for now; running the review comes later.
+// The owner's approval to review a shared game, one document per share slug in "reviews".
+// There is no decline: a game the owner doesn't approve simply stays in the queue and slides down as newer games
+// arrive. Approving only records the decision for now; running the review comes later.
 export const REVIEWS_COLLECTION = "reviews";
 
-export type ReviewDecisionStatus = "approved" | "declined";
+export type ReviewDecisionStatus = "approved";
 
 export type ReviewDecision = {
     slug: string;
@@ -20,7 +21,7 @@ type ReviewDocument = Omit<ReviewDecision, "decided_at"> & {
 };
 
 export function isReviewDecisionStatus(value: unknown): value is ReviewDecisionStatus {
-    return value === "approved" || value === "declined";
+    return value === "approved";
 }
 
 export async function saveReviewDecision(

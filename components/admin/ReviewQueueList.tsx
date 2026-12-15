@@ -4,11 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { primaryActionButtonClass, secondaryActionButtonClass } from "../../lib/buttonStyles";
+import { primaryActionButtonClass } from "../../lib/buttonStyles";
 import { t } from "../../lib/i18n";
 import type { ReviewQueueItem } from "../../lib/reviewQueue";
-
-type Decision = "approved" | "declined";
 
 function playerNames(item: ReviewQueueItem) {
     const black = item.blackPlayerName || t("adminUnknownPlayer");
@@ -22,7 +20,7 @@ export default function ReviewQueueList({ items }: { items: ReviewQueueItem[] })
     const [pendingSlug, setPendingSlug] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
 
-    async function decide(slug: string, decision: Decision) {
+    async function approve(slug: string) {
         setPendingSlug(slug);
         setError(null);
 
@@ -30,7 +28,7 @@ export default function ReviewQueueList({ items }: { items: ReviewQueueItem[] })
             const response = await fetch("/api/admin/reviews", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ slug, decision }),
+                body: JSON.stringify({ slug, decision: "approved" }),
             });
 
             if (!response.ok) {
@@ -79,18 +77,10 @@ export default function ReviewQueueList({ items }: { items: ReviewQueueItem[] })
                             <button
                                 type="button"
                                 disabled={pendingSlug !== null}
-                                onClick={() => decide(item.slug, "approved")}
+                                onClick={() => approve(item.slug)}
                                 className={primaryActionButtonClass}
                             >
                                 {t("adminApprove")}
-                            </button>
-                            <button
-                                type="button"
-                                disabled={pendingSlug !== null}
-                                onClick={() => decide(item.slug, "declined")}
-                                className={secondaryActionButtonClass}
-                            >
-                                {t("adminDecline")}
                             </button>
                         </div>
                     </li>

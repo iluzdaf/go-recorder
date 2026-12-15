@@ -7,7 +7,7 @@ import { isOwner, isOwnerAccessConfigured } from "../../../../lib/ownerAuth";
 import { isReviewDecisionStatus, saveReviewDecision } from "../../../../lib/reviewStore";
 import { findShareRow } from "../../../../lib/shareStore";
 
-// Records the owner's Approve or Decline for a shared game.
+// Records the owner's approval to review a shared game.
 export async function POST(request: Request) {
     if (!isOwnerAccessConfigured()) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });

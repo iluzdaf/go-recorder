@@ -30,7 +30,7 @@ function share(overrides: Partial<ShareRow> & { slug: string }): ShareRow {
 
 function decision(overrides: Partial<ReviewDecision> & { slug: string }): ReviewDecision {
     return {
-        status: "declined",
+        status: "approved",
         source_record_id: null,
         decided_at: "2026-12-15T01:00:00.000Z",
         ...overrides,
@@ -88,7 +88,7 @@ describe("buildReviewQueue", () => {
         ]);
     });
 
-    it("drops a game once any of its versions has a decision", () => {
+    it("drops a game once any of its versions is approved", () => {
         const rows = [
             share({ slug: "v1", source_record_id: "game-1", created_at: "2026-12-13T00:00:00.000Z" }),
             share({ slug: "v2", source_record_id: "game-1", created_at: "2026-12-14T00:00:00.000Z" }),
@@ -96,10 +96,10 @@ describe("buildReviewQueue", () => {
         ];
 
         expect(buildReviewQueue(rows, [decision({ slug: "v1", source_record_id: "game-1" })]).map((item) => item.slug)).toEqual(["plain"]);
-        expect(buildReviewQueue(rows, [decision({ slug: "plain", status: "approved" })]).map((item) => item.slug)).toEqual(["v2"]);
+        expect(buildReviewQueue(rows, [decision({ slug: "plain" })]).map((item) => item.slug)).toEqual(["v2"]);
     });
 
-    it("keeps a decided game out even when a newer version is shared later", () => {
+    it("keeps an approved game out even when a newer version is shared later", () => {
         const queue = buildReviewQueue(
             [share({ slug: "v3", source_record_id: "game-1", created_at: "2026-12-16T00:00:00.000Z" })],
             [decision({ slug: "v2", source_record_id: "game-1" })]
