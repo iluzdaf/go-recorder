@@ -3,6 +3,7 @@
 import {
     ArrowLeftRight,
     ChevronDown,
+    ClipboardCheck,
     Copy,
     Download,
     FileText,
@@ -10,7 +11,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState, type RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 
 import { navigateWithinApp } from "../lib/fullscreenNavigation";
 import { t } from "../lib/i18n";
@@ -21,7 +22,7 @@ import PositionViewSettingsDialog from "./PositionViewSettingsDialog";
 
 const KOMI_OPTIONS = [0, 0.5, 5.5, 6.5, 7.5] as const;
 
-type Tab = "sgf" | "share";
+type Tab = "sgf" | "share" | "review";
 
 type SgfSharePanelProps = {
     alignToViewportTop?: boolean;
@@ -40,6 +41,8 @@ type SgfSharePanelProps = {
         whitePlayerName: string | null;
         komi: number;
     }) => void;
+    // Review tab, shown only when there is a review
+    reviewContent?: ReactNode;
     // Share tab
     canShareGame: boolean;
     isCreating: boolean;
@@ -65,6 +68,7 @@ export default function SgfSharePanel({
     sgfReadOnly = false,
     whitePlayerName,
     onSaveSgfMetadata,
+    reviewContent,
     canShareGame,
     isCreating,
     message,
@@ -170,7 +174,24 @@ export default function SgfSharePanel({
                     <Link2 size={15} />
                     <span>{t("share")}</span>
                 </button>
+                {reviewContent ? (
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === "review"}
+                        disabled={isCreating}
+                        onClick={() => setActiveTab("review")}
+                        className={tabClass("review")}
+                    >
+                        <ClipboardCheck size={15} />
+                        <span>{t("reviewTitle")}</span>
+                    </button>
+                ) : null}
             </div>
+
+            {activeTab === "review" && reviewContent ? (
+                <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto p-4">{reviewContent}</div>
+            ) : null}
 
             {activeTab === "sgf" && sgfReadOnly ? (
                 <div className="flex flex-col gap-3 p-4">

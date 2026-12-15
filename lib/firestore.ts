@@ -1,5 +1,5 @@
 import { Firestore } from "@google-cloud/firestore";
-import { ExternalAccountClient } from "google-auth-library";
+import { ExternalAccountClient, GoogleAuth } from "google-auth-library";
 import { getVercelOidcToken } from "@vercel/oidc";
 
 // One Firestore client per server process.
@@ -36,6 +36,21 @@ function vercelAuthClient() {
     }
 
     return client;
+}
+
+// Credentials for other Google Cloud APIs (starting the review job): the same identity Firestore uses.
+export async function getGoogleAccessToken() {
+    const vercel = vercelAuthClient();
+    const client =
+        vercel ??
+        (await new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] }).getClient());
+    const { token } = await client.getAccessToken();
+
+    if (!token) {
+        throw new Error("Could not get a Google access token");
+    }
+
+    return token;
 }
 
 function createFirestore() {

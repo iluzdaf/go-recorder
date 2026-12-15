@@ -8,9 +8,19 @@
   - `GET /health`: 200 when KataGo's files are in place, else 503 naming what is missing.
   - `POST /review` with `{"sgf": "...", "side": "B" | "W" | null, "notes": true}`: reviews both players (or one side)
     and returns each side's parts. Needs `X-API-Key` when `REVIEW_API_KEY` is set, like the detection service.
-  - One review at a time per instance; a review takes minutes and the caller waits. Writing parts to Firestore as
-    each step finishes comes with the queue (phase 2).
-  - Deploy will mirror `deploy-detection.yml`, and needs a GPU quota first.
+  - One review at a time per instance; a review takes minutes and the caller waits. Used for local runs and tests.
+- In production the same image runs as a Cloud Run job, `REVIEW_MODE=job` (`app/job.py`):
+  - The owner approves a game on go-recorder's `/admin`; that saves the game's SGF in Firestore (`reviews/<slug>`,
+    status `approved`) and starts an execution of the job unless one is already running.
+  - The execution marks reviews stuck in `running` for over 45 minutes as `failed`, then, until none is left or reviews
+    are paused, claims the oldest approved review, runs both players' reviews with notes, and uploads every part to
+    `parts.<B|W>.<part>` within about 5 seconds of goreport writing it. It ends each one `done` or `failed` (with the
+    error), with its run time and `cost_usd` = run time × `REVIEW_COST_PER_HOUR_USD` (default 1.25).
+  - Needs `GCP_PROJECT_ID` (and `FIRESTORE_DATABASE_ID` if not `(default)`); runs as a service account with Firestore
+    access only (`roles/datastore.user`).
+  - go-recorder caps a month's spend (`REVIEW_MONTHLY_CAP_USD`, default 10) by refusing approvals once the next review
+    would pass it (`REVIEW_ESTIMATED_COST_USD`, default 0.25), and starts the job with `REVIEW_JOB_NAME` and
+    `REVIEW_JOB_REGION` (default asia-southeast1).
 
 ## Boundary
 

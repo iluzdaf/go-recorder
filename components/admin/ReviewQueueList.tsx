@@ -15,7 +15,13 @@ function playerNames(item: ReviewQueueItem) {
     return `${black} (B) – ${white} (W)`;
 }
 
-export default function ReviewQueueList({ items }: { items: ReviewQueueItem[] }) {
+export default function ReviewQueueList({
+    items,
+    approveBlocked = false,
+}: {
+    items: ReviewQueueItem[];
+    approveBlocked?: boolean;
+}) {
     const router = useRouter();
     const [pendingSlug, setPendingSlug] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -76,7 +82,7 @@ export default function ReviewQueueList({ items }: { items: ReviewQueueItem[] })
                         <div className="flex gap-2">
                             <button
                                 type="button"
-                                disabled={pendingSlug !== null}
+                                disabled={pendingSlug !== null || approveBlocked}
                                 onClick={() => approve(item.slug)}
                                 className={primaryActionButtonClass}
                             >

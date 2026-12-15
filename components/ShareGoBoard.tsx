@@ -43,6 +43,7 @@ import {
 import ConfirmDialog from "./ConfirmDialog";
 import ShareBoardActionBar from "./ShareBoardActionBar";
 import SgfSharePanel from "./SgfSharePanel";
+import ShareReviewPanel, { useShareReview } from "./ShareReviewPanel";
 import useActionBarDrag from "./useActionBarDrag";
 import useBoardGeometry from "./useBoardGeometry";
 import useShareMenu from "./useShareMenu";
@@ -198,6 +199,7 @@ export default function ShareGoBoard({
         share.gameState.moves.length
     );
     const [boardReady, setBoardReady] = useState(false);
+    const { review, loaded: reviewLoaded } = useShareReview(share.slug);
     const captionCommittedMoveIndexRef = useRef<number | null>(null);
 
     useEffect(() => {
@@ -471,6 +473,20 @@ export default function ShareGoBoard({
                         qrCodeDataUrl={shareQrCodeDataUrl}
                         showSharePageLink={false}
                         sharePath={sharePath}
+                        reviewContent={
+                            <ShareReviewPanel
+                                    review={review}
+                                    loaded={reviewLoaded}
+                                    blackPlayerName={share.blackPlayerName}
+                                    whitePlayerName={share.whitePlayerName}
+                                    onGoToMove={(moveNumber) => {
+                                        setVisibleMoveCount(
+                                            Math.max(0, Math.min(moveNumber, share.gameState.moves.length))
+                                        );
+                                        closeShareMenu();
+                                    }}
+                                />
+                        }
                     />
                 ) : null}
                 {pendingVariationInput ? (
