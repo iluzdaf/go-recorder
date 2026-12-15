@@ -45,7 +45,7 @@ import ShareBoardActionBar from "./ShareBoardActionBar";
 import SgfSharePanel from "./SgfSharePanel";
 import ShareReviewPanel, { useShareReview } from "./ShareReviewPanel";
 import ReviewTreeOverlay from "./ReviewTreeOverlay";
-import type { SharedVariation } from "../lib/sharedVariations";
+import type { ReviewLineLink, SharedVariation } from "../lib/sharedVariations";
 import type { ReviewSide } from "../lib/reviewStore";
 import {
     buildReviewTree,
@@ -149,14 +149,21 @@ export function CapturedVariationMoveCaption({
 
 // Variations people shared from this game, shown as grey branches of its tree. A failed lookup shows none.
 function useSharedVariations(slug: string) {
-    const [variations, setVariations] = useState<SharedVariation[]>([]);
+    const [variations, setVariations] = useState<{ variations: SharedVariation[]; reviewLines: ReviewLineLink[] }>({
+        variations: [],
+        reviewLines: [],
+    });
 
     useEffect(() => {
         let cancelled = false;
         fetch(`/api/shares/${slug}/variations`, { cache: "no-store" })
-            .then((response) => (response.ok ? response.json() : { variations: [] }))
-            .then((body: { variations?: SharedVariation[] }) => {
-                if (!cancelled && Array.isArray(body.variations)) setVariations(body.variations);
+            .then((response) => (response.ok ? response.json() : {}))
+            .then((body: { variations?: SharedVariation[]; reviewLines?: ReviewLineLink[] }) => {
+                if (cancelled) return;
+                setVariations({
+                    variations: Array.isArray(body.variations) ? body.variations : [],
+                    reviewLines: Array.isArray(body.reviewLines) ? body.reviewLines : [],
+                });
             })
             .catch(() => {});
         return () => {
@@ -240,7 +247,7 @@ export default function ShareGoBoard({
     );
     const [boardReady, setBoardReady] = useState(false);
     const { review, loaded: reviewLoaded } = useShareReview(share.slug);
-    const sharedVariations = useSharedVariations(share.slug);
+    const { variations: sharedVariations, reviewLines } = useSharedVariations(share.slug);
     const [reviewSide, setReviewSide] = useState<ReviewSide>("B");
     // The review variation move shown, with the tree it belongs to; none on the game itself (then
     // visibleMoveCount says where)
@@ -254,8 +261,28 @@ export default function ShareGoBoard({
                 review,
                 side: reviewSide,
                 sharedVariations,
+                ownLine:
+                    share.madeBy === "review" && share.lineKind && typeof share.baseMoveCount === "number"
+                        ? {
+                              from: share.baseMoveCount,
+                              kind: share.lineKind,
+                              title: share.title ?? null,
+                              comments: share.comments ?? [],
+                          }
+                        : undefined,
             }),
-        [review, reviewSide, share.boardSize, share.gameState.moves, sharedVariations]
+        [
+            review,
+            reviewSide,
+            share.boardSize,
+            share.gameState.moves,
+            sharedVariations,
+            share.madeBy,
+            share.lineKind,
+            share.baseMoveCount,
+            share.title,
+            share.comments,
+        ]
     );
     // node ids may change when the tree is rebuilt (more of the review came in), so a rebuilt tree starts back
     // on the game
@@ -325,6 +352,7 @@ export default function ShareGoBoard({
                   moves: pendingVariationInput?.gameState.moves ?? visibleMoves,
                   signMap,
                   startMoveIndex: share.baseMoveCount,
+                  numberFromOne: share.madeBy === "review",
               })
             : Array.from({ length: share.boardSize }, () =>
                   Array.from<null>({ length: share.boardSize }).fill(null)
@@ -595,24 +623,44 @@ export default function ShareGoBoard({
                                 : null
                         }
                         variationsContent={
-                            sharedVariations.length === 0 ? undefined : (
-                                <div className="flex flex-col gap-2">
-                                    <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("variationsIntro")}</p>
-                                    <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-neutral-700">
-                                        {sharedVariations.map((v) => (
-                                            <li key={v.slug} className="flex items-center justify-between gap-3 py-2 text-sm">
-                                                <span>
-                                                    {t("sharedVariationRow").replace("{move}", String(v.baseMoveCount + 1))}
-                                                </span>
-                                                <a
-                                                    href={`/shares/${v.slug}`}
-                                                    className="shrink-0 font-medium underline underline-offset-2"
-                                                >
-                                                    {t("sharedVariationOpen")}
-                                                </a>
-                                            </li>
-                                        ))}
-                                    </ul>
+                            sharedVariations.length === 0 && reviewLines.length === 0 ? undefined : (
+                                <div className="flex flex-col gap-4">
+                                    {reviewLines.some((l) => l.side === reviewSide) ? (
+                                        <section className="flex flex-col gap-1">
+                                            <h3 className="text-sm font-semibold">{t("variationsFromReview")}</h3>
+                                            <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-neutral-700">
+                                                {reviewLines
+                                                    .filter((l) => l.side === reviewSide)
+                                                    .map((l) => (
+                                                        <li key={l.slug} className="flex items-center justify-between gap-3 py-2 text-sm">
+                                                            <span className="min-w-0">
+                                                                <span className={`mr-2 inline-block size-2 rounded-full ${l.kind === "better" ? "bg-sky-600 dark:bg-sky-400" : "bg-orange-500 dark:bg-orange-400"}`} />
+                                                                {t(l.kind === "better" ? "reviewLineBetter" : "reviewLineAfter").replace("{move}", String(l.moveNumber))}
+                                                                {l.title ? <span className="block text-zinc-600 dark:text-zinc-400">{l.title}</span> : null}
+                                                            </span>
+                                                            <a href={`/shares/${l.slug}`} className="shrink-0 font-medium underline underline-offset-2">
+                                                                {t("sharedVariationOpen")}
+                                                            </a>
+                                                        </li>
+                                                    ))}
+                                            </ul>
+                                        </section>
+                                    ) : null}
+                                    {sharedVariations.length > 0 ? (
+                                        <section className="flex flex-col gap-1">
+                                            <h3 className="text-sm font-semibold">{t("variationsFromPeople")}</h3>
+                                            <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-neutral-700">
+                                                {sharedVariations.map((v) => (
+                                                    <li key={v.slug} className="flex items-center justify-between gap-3 py-2 text-sm">
+                                                        <span>{t("sharedVariationRow").replace("{move}", String(v.baseMoveCount + 1))}</span>
+                                                        <a href={`/shares/${v.slug}`} className="shrink-0 font-medium underline underline-offset-2">
+                                                            {t("sharedVariationOpen")}
+                                                        </a>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </section>
+                                    ) : null}
                                 </div>
                             )
                         }

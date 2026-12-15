@@ -3,13 +3,17 @@ export const runtime = "nodejs";
 import { NextResponse } from "next/server";
 
 import { findShareRow, listVariationShareRows } from "../../../../../lib/shareStore";
-import { sharedVariationsOf } from "../../../../../lib/sharedVariations";
+import { findPublicReview } from "../../../../../lib/reviewStore";
+import { ensureReviewLineShares } from "../../../../../lib/reviewLineShares";
+import { reviewLineLinksOf, sharedVariationsOf } from "../../../../../lib/sharedVariations";
 
 type RouteContext = {
     params: Promise<{ slug: string }>;
 };
 
-// The variations people shared from this game: each one's slug, the move it branches after, and its own moves.
+// The variations people shared from this game (each one's slug, the move it branches after, and its own moves), and
+// links to the review's lines, which are saved as variations of the game the first time this is asked after a review
+// finishes.
 export async function GET(_request: Request, context: RouteContext) {
     const { slug } = await context.params;
 
@@ -19,8 +23,12 @@ export async function GET(_request: Request, context: RouteContext) {
             return NextResponse.json({ error: "Not found" }, { status: 404 });
         }
 
-        const variations = sharedVariationsOf(parent, await listVariationShareRows(slug));
-        return NextResponse.json({ variations }, { headers: { "Cache-Control": "no-store" } });
+        await ensureReviewLineShares(parent, await findPublicReview(slug));
+        const rows = await listVariationShareRows(slug);
+        return NextResponse.json(
+            { variations: sharedVariationsOf(parent, rows), reviewLines: reviewLineLinksOf(rows) },
+            { headers: { "Cache-Control": "no-store" } }
+        );
     } catch (error) {
         return NextResponse.json(
             { error: error instanceof Error ? error.message : "Variation lookup failed" },

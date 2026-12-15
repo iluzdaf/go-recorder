@@ -101,11 +101,15 @@ export function createVariationMoveNumberMarkerMap({
     moves,
     signMap,
     startMoveIndex = 0,
+    numberFromOne = false,
 }: {
     boardSize: BoardSize;
     moves: Move[];
     signMap: number[][];
     startMoveIndex?: number;
+    /** Number the variation's own moves 1, 2, 3 (a review line, whose comments name them so) rather than by their
+     * place in the game. */
+    numberFromOne?: boolean;
 }) {
     const markerMap: (MoveNumberMarker | null)[][] = Array.from(
         { length: boardSize },
@@ -123,7 +127,7 @@ export function createVariationMoveNumberMarkerMap({
 
         markerMap[move.y][move.x] = {
             type: "label",
-            label: String(moveIndex + 1),
+            label: String(numberFromOne ? moveIndex - startMoveIndex + 1 : moveIndex + 1),
         };
     }
 
