@@ -237,4 +237,17 @@ describe("validateCreateShareInput", () => {
             })
         ).toBe(true);
     });
+
+    it("accepts a local game id on game shares only", () => {
+        expect(
+            validateCreateShareInput({ ...validShareInput, sourceRecordId: "0b9d6f1e-2c4a-4b8e-9f3d-5a7c1e2b4d6f" })
+        ).toBe(true);
+        expect(
+            validateCreateShareInput({ ...validShareInput, sourceKind: "draft", sourceRecordId: "local-1" })
+        ).toBe(false);
+    });
+
+    it.each(["", "a/b", "x".repeat(65), 42])("rejects the game id %s", (sourceRecordId) => {
+        expect(validateCreateShareInput({ ...validShareInput, sourceRecordId })).toBe(false);
+    });
 });

@@ -7,6 +7,8 @@
   - Fields use the snake_case names of `ShareRow` (`source_kind`, `board_size`, `black_player_name`, ...).
   - `game_state_json` and `final_position_json` hold JSON text: Firestore can't store an array inside an array, and a final position is `number[][]`.
   - `created_at` is a Firestore timestamp; it reads back as an ISO string.
+- Game shares also store `source_record_id` (the local game's random id, kept out of the share API's response) and `move_count`.
+- Review decisions live in `reviews`, one document per share slug: `status` (`approved` or `declined`), `source_record_id`, `decided_at` (`lib/reviewStore.ts`).
 - Shares are immutable: `insertShare` uses `create`, which fails rather than overwrite an existing slug.
 - Only the server talks to Firestore (`app/api/shares`, the share page, its preview image). The browser never does, so no security rules open the database to clients.
 

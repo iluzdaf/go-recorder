@@ -16,6 +16,9 @@ export type ShareRow = {
     parent_share_slug?: string | null;
     base_move_count?: number | null;
     position_view?: unknown;
+    // Server-side only: never returned by the share API.
+    source_record_id?: string | null;
+    move_count?: number | null;
     created_at: string;
 };
 

@@ -51,6 +51,17 @@ export async function insertShare(row: NewShareRow, createdAt = new Date()) {
         .create(shareRowToDocument(row, createdAt));
 }
 
+// The newest shares first, for the review queue.
+export async function listRecentShareRows(limit: number): Promise<ShareRow[]> {
+    const snapshot = await getFirestore()
+        .collection(SHARES_COLLECTION)
+        .orderBy("created_at", "desc")
+        .limit(limit)
+        .get();
+
+    return snapshot.docs.map((doc) => shareDocumentToRow(doc.data() as ShareDocument));
+}
+
 // Slugs are short ids from createSlug; anything else (a slash would name another path) is simply not found.
 const SLUG_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 

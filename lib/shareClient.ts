@@ -55,6 +55,10 @@ export function toCreateShareInput(
             localRecord.recordKind === "draft"
                 ? localRecord.positionView ?? null
                 : null,
+        sourceRecordId:
+            sourceKind === "game" && localRecord.recordKind !== "draft"
+                ? localRecord.id
+                : null,
     };
 }
 

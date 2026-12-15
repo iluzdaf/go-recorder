@@ -145,6 +145,8 @@ export type CreateShareInput = {
     parentShareSlug?: string | null;
     baseMoveCount?: number | null;
     positionView?: PositionView | null;
+    // The local game's own random id, so re-shares of one edited game can be told apart from other games.
+    sourceRecordId?: string | null;
 };
 
 export type CreateShareResponse = {

@@ -46,6 +46,8 @@ export async function POST(request: Request) {
             parent_share_slug: body.parentShareSlug ?? null,
             base_move_count: body.baseMoveCount ?? null,
             position_view: body.positionView ?? null,
+            source_record_id: body.sourceRecordId ?? null,
+            move_count: body.gameState.moves.length,
         });
     } catch (error) {
         return NextResponse.json(

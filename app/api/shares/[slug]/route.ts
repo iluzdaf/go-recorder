@@ -36,5 +36,9 @@ export async function GET(
         );
     }
 
-    return NextResponse.json(row);
+    // The local game id only links re-shares for the review queue; it isn't part of the public share.
+    const publicRow: Partial<typeof row> = { ...row };
+    delete publicRow.source_record_id;
+
+    return NextResponse.json(publicRow);
 }

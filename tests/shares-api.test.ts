@@ -61,6 +61,8 @@ describe("POST /api/shares", () => {
                 parent_share_slug: null,
                 base_move_count: null,
                 position_view: null,
+                source_record_id: null,
+                move_count: 1,
             })
         );
         const insertedShare = mockShareStore.insertShare.mock.calls[0]?.[0];
@@ -169,6 +171,41 @@ describe("POST /api/shares", () => {
         expect(await response.json()).toEqual({
             error: "Insert failed",
         });
+    });
+});
+
+describe("POST /api/shares game id", () => {
+    it("stores the local game id, so re-shares of one game can be grouped", async () => {
+        const response = await POST(
+            createJsonRequest({ ...validShareInput, sourceRecordId: "local-game-1" })
+        );
+
+        expect(response.status).toBe(200);
+        expect(mockShareStore.insertShare).toHaveBeenCalledWith(
+            expect.objectContaining({ source_record_id: "local-game-1" })
+        );
+    });
+});
+
+describe("GET /api/shares/[slug] privacy", () => {
+    it("leaves the local game id out of the public share", async () => {
+        mockShareStore.findShareRow.mockResolvedValueOnce({
+            slug: "share123",
+            source_kind: "game",
+            board_size: 19,
+            game_state: validShareInput.gameState,
+            black_player_name: null,
+            white_player_name: null,
+            handicap: 0,
+            source_record_id: "local-game-1",
+            created_at: "2026-05-29T00:00:00.000Z",
+        });
+
+        const response = await GET(new Request("http://localhost/api/shares/share123"), {
+            params: Promise.resolve({ slug: "share123" }),
+        });
+
+        expect(await response.json()).not.toHaveProperty("source_record_id");
     });
 });
 

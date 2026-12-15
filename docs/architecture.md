@@ -37,6 +37,14 @@
   - Returns suggested corner points or `null`; the corner-marking UI snaps handles to them unless the user has already adjusted.
 - `/shares/[slug]/opengraph-image`
   - Renders share previews.
+- `/admin`
+  - The owner's review queue: shared games waiting for a review decision, with Approve and Decline.
+  - Off (404) unless `OWNER_KEY` is set; shows only an owner-key form until the device is unlocked.
+  - Not indexed by search engines.
+- `/api/admin/session`
+  - Checks the owner key and sets the `go_owner` cookie (HttpOnly, SameSite=Strict, a year): a value derived from the key, never the key (`lib/ownerAuth.ts`).
+- `/api/admin/reviews`
+  - Saves the owner's Approve or Decline for a shared game (`lib/reviewStore.ts`); refuses anyone without the owner cookie.
 - `/changelog`
   - Displays release notes.
 - `/privacy`
@@ -57,6 +65,10 @@
 - `ShareRecord`
   - Immutable Firestore document in the `shares` collection, keyed by slug (`lib/shareStore.ts`).
   - Created server-side only; the browser never talks to Firestore.
+  - Game shares carry the local game's random id (`source_record_id`) so re-shares of one edited game group together in the review queue; the share API never returns it.
+- Review queue (`lib/reviewQueue.ts`)
+  - Game shares of at least 30 moves, newest version per game, with no decision on any version.
+  - Decisions live in the `reviews` collection, one document per share slug. Approving only records the decision for now.
 
 ## Local Recording
 

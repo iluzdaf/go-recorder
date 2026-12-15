@@ -156,6 +156,20 @@ function hasValidShareDraftMetadata(input: Partial<CreateShareInput>) {
     );
 }
 
+const SOURCE_RECORD_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+function isValidSourceRecordId(input: Partial<CreateShareInput>) {
+    const sourceRecordId = input.sourceRecordId ?? null;
+
+    if (sourceRecordId === null) return true;
+
+    return (
+        input.sourceKind === "game" &&
+        typeof sourceRecordId === "string" &&
+        SOURCE_RECORD_ID_PATTERN.test(sourceRecordId)
+    );
+}
+
 export function validateCreateShareInput(
     value: unknown
 ): value is CreateShareInput {
@@ -171,6 +185,7 @@ export function validateCreateShareInput(
         isOptionalPlayerName(input.whitePlayerName) &&
         isValidHandicap(input.handicap) &&
         isValidShareKomi(input.komi) &&
-        hasValidShareDraftMetadata(input)
+        hasValidShareDraftMetadata(input) &&
+        isValidSourceRecordId(input)
     );
 }
