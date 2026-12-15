@@ -89,14 +89,20 @@ const NUMBERED = /\b(\d{1,2}) at ([A-HJ-T]\d{1,2})\b/g;
 const SECOND_BOARD = /\s*\((?:on )?(?:the )?second board\)/gi;
 
 /**
- * Where each sentence of a moment's note fits best on the game tree. A sentence that names numbered moves of a line
- * ("1 at Q8", "2 at P2") goes on the last of those moves in that line, so its numbers are on the board; the rest
- * stays on the move played. The note's "(second board)" marks the line after the move played.
+ * Where each sentence of a moment's note fits on the game tree. The note reads as a story: what the move played did,
+ * what the better move does (the better line), then what the move played allows (the line after it).
+ * - A sentence that names numbered moves of a line ("1 at Q8", "2 at P2"; "(second board)" marks the line after the
+ *   move played) goes in that line, on the last move it names, so its numbers are on the board.
+ * - A sentence that starts "After <move played>" starts the part about the line after the move played.
+ * - Any other sentence follows the one before it; the first ones stay on the move played.
  */
-export function placeNote(note: string, better: string[], after: string[]): PlacedNote {
+export function placeNote(note: string, better: string[], after: string[], played: string | null = null): PlacedNote {
     const out: PlacedNote = { played: "", better: better.map(() => ""), after: after.map(() => "") };
     const add = (text: string, sentence: string) => (text ? `${text} ${sentence}` : sentence);
     const sentences = note.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [];
+    const startsAfter = played ? new RegExp(`^After ${played}\\b`, "i") : null;
+    let group: "played" | "better" | "after" = "played";
+    const at = { better: 0, after: 0 };
 
     for (const raw of sentences) {
         const onSecond = SECOND_BOARD.test(raw);
@@ -111,7 +117,7 @@ export function placeNote(note: string, better: string[], after: string[]): Plac
             const fitsAfter = after[n - 1] === point;
             const here = fitsBetter ? "better" : fitsAfter ? "after" : null;
             if (!here || (line && here !== line)) {
-                line = null;   // a number that fits no line, or both lines in one sentence: keep it with the move
+                line = null;   // a number that fits no shown line, or both lines in one sentence
                 last = 0;
                 break;
             }
@@ -119,9 +125,15 @@ export function placeNote(note: string, better: string[], after: string[]): Plac
             last = Math.max(last, n);
         }
         if (line && last > 0) {
-            out[line][last - 1] = add(out[line][last - 1], sentence);
-        } else {
+            group = line;
+            at[line] = Math.max(at[line], last - 1);
+        } else if (startsAfter?.test(sentence) && after.length > 0) {
+            group = "after";
+        }
+        if (group === "played") {
             out.played = add(out.played, sentence);
+        } else {
+            out[group][at[group]] = add(out[group][at[group]], sentence);
         }
     }
     return out;
@@ -218,7 +230,7 @@ export function buildReviewTree({
             const beforeId = mainIds[m.moveNumber - 1];
             if (playedId === undefined || beforeId === undefined) continue;
 
-            const placed = placeNote(m.note ?? "", m.better, m.after);
+            const placed = placeNote(m.note ?? "", m.better, m.after, m.played);
             const node = draft.get(playedId);
             if (node) {
                 if (m.title) node.data.N = [m.title];
@@ -227,9 +239,10 @@ export function buildReviewTree({
             momentIds.push(playedId);
 
             const mover = colorAfter(moves, m.moveNumber - 1, firstColor);
-            addLine(beforeId, m.better, placed.better, mover, "better", "The better move");
+            // both lines belong to the moment, so they carry its title; their colour tells them apart
+            addLine(beforeId, m.better, placed.better, mover, "better", m.title ?? "The better move");
             addLine(playedId, m.after, placed.after, other(mover), "after",
-                m.played ? `What ${m.played} allows` : "What the move played allows");
+                m.title ?? (m.played ? `What ${m.played} allows` : "What the move played allows"));
         }
     });
 

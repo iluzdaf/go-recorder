@@ -88,22 +88,22 @@ describe("buildReviewTree", () => {
         const { tree, mainIds } = rt;
 
         // move 3 carries the moment's title and note
-        expect(nodeInfo(tree, mainIds[3])).toMatchObject({ kind: "main", number: 3, title: "The costliest opening move", comment: "Your move at C3 was too small. Think big first." });
+        expect(nodeInfo(tree, mainIds[3])).toMatchObject({ kind: "main", number: 3, title: "The costliest opening move", comment: "Your move at C3 was too small." });
 
         // the better line hangs off move 2, as far as `show.better` says
         const better = tree.get(mainIds[2])!.children[1];
-        expect(better.data).toMatchObject({ B: ["ee"], N: ["The better move"] });
+        expect(better.data).toMatchObject({ B: ["ee"], N: ["The costliest opening move"] });
         expect(better.data.C).toBeUndefined();
         expect(better.children).toHaveLength(1);
-        expect(nodeInfo(tree, better.children[0].id)).toEqual({ kind: "better", number: 2, title: "The better move", comment: "The better move is 1 at E5, and 2 at D4 can't cut.", labels: [] });
+        expect(nodeInfo(tree, better.children[0].id)).toEqual({ kind: "better", number: 2, title: "The costliest opening move", comment: "The better move is 1 at E5, and 2 at D4 can't cut.", labels: [] });
         expect(better.children[0].children).toHaveLength(0);
 
         // what the move allows hangs off move 3, starting with the opponent; an empty comment is left out
         const after = tree.get(mainIds[3])!.children[1];
         // the sentence naming 1 and 3 of the second line sits on its move 3, where both numbers are on the board
-        expect(after.data).toMatchObject({ W: ["ee"], N: ["What C3 allows"] });
+        expect(after.data).toMatchObject({ W: ["ee"], N: ["The costliest opening move"] });
         expect(after.data.C).toBeUndefined();
-        expect(after.children[0].children[0].data.C).toEqual(["After C3, 1 at E5 takes the centre, and 3 at G5 seals it."]);
+        expect(after.children[0].children[0].data.C).toEqual(["After C3, 1 at E5 takes the centre, and 3 at G5 seals it. Think big first."]);
         expect(after.children[0].data.B).toEqual(["fe"]);
 
         // the other player's moments are not in the tree
@@ -170,16 +170,29 @@ describe("placeNote", () => {
             after
         );
         expect(placed).toEqual({
-            played: "Your move at S4 captured nothing. Look for bigger moves.",
+            played: "Your move at S4 captured nothing.",
             better: ["The better move was 1 at Q8, which puts Q2 in atari!", "", "White replies with 2 at P2, and 3 at R1 captures R2."],
-            after: ["After S4, 1 at Q9 opens the right side.", ""],
+            after: ["After S4, 1 at Q9 opens the right side. Look for bigger moves.", ""],
         });
     });
 
     it("keeps a sentence on the move played when its numbers fit no shown line, or both lines", () => {
         const placed = placeNote("Then 4 at A1 follows. 1 at Q8 and 2 at E2 (second board) differ.", better, after);
         expect(placed.played).toBe("Then 4 at A1 follows. 1 at Q8 and 2 at E2 differ.");
-        expect(placed.better.every((c) => c === "")).toBe(true);
+    });
+
+    it("starts the part about the move's line at \"After <move>\", and keeps the sentences after it there", () => {
+        const placed = placeNote(
+            "Your move at S4 captured nothing. The better move was 1 at Q8. After S4, the right side slips away. Look for bigger threats first.",
+            better,
+            after,
+            "S4"
+        );
+        expect(placed.played).toBe("Your move at S4 captured nothing.");
+        expect(placed.better[0]).toBe("The better move was 1 at Q8.");
+        expect(placed.after[0]).toBe("After S4, the right side slips away. Look for bigger threats first.");
+        // with no line after the move to show, it stays on the move played
+        expect(placeNote("After S4, it slips away.", better, [], "S4").played).toBe("After S4, it slips away.");
     });
 });
 

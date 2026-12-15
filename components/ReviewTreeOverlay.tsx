@@ -33,11 +33,14 @@ export function TreeStrip({
     currentId,
     stops,
     onSelect,
+    tall = false,
 }: {
     reviewTree: ReviewTree;
     currentId: number;
     stops: number[];
     onSelect: (id: number) => void;
+    /** Beside the board there is room for more rows. */
+    tall?: boolean;
 }) {
     const layout = useMemo(() => layoutTree(reviewTree.tree), [reviewTree.tree]);
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -60,7 +63,7 @@ export function TreeStrip({
             ref={scrollRef}
             role="group"
             aria-label={t("reviewTreeLabel")}
-            className="pointer-events-auto max-h-[3.6rem] overflow-auto overscroll-contain rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95"
+            className={`pointer-events-auto ${tall ? "max-h-40" : "max-h-[3.6rem]"} overflow-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95`}
         >
             <svg width={width} height={height} className="block" style={{ minWidth: width }}>
                 {layout.nodes.map((n) =>
@@ -118,10 +121,13 @@ export function CommentCard({
     info,
     collapsed,
     onToggle,
+    tall = false,
 }: {
     info: TreeNodeInfo;
     collapsed: boolean;
     onToggle: () => void;
+    /** Beside the board there is room for a longer comment. */
+    tall?: boolean;
 }) {
     if (!info.title && !info.comment) return null;
     const accent =
@@ -140,7 +146,7 @@ export function CommentCard({
                 <div className="min-w-0 flex-1">
                     {info.title ? <h2 className="text-sm font-semibold leading-snug">{info.title}</h2> : null}
                     {info.comment && !collapsed ? (
-                        <p className="mt-0.5 max-h-[22dvh] overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300">
+                        <p className={`mt-0.5 ${tall ? "max-h-[55dvh]" : "max-h-[22dvh]"} overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300`}>
                             {info.comment}
                         </p>
                     ) : null}
@@ -181,7 +187,7 @@ export default function ReviewTreeOverlay({
     onSelect: (id: number) => void;
     /** Leave room for the floating header button in the top left corner. */
     belowHeaderButton?: boolean;
-    /** The board, so the cards can sit beside it when there is room, instead of over its top edge. */
+    /** The board, so the cards can sit to its right when there is room, instead of over its top edge. */
     boardRef?: RefObject<HTMLElement | null>;
 }) {
     const rootRef = useRef<HTMLDivElement>(null);
@@ -208,16 +214,16 @@ export default function ReviewTreeOverlay({
     return (
         <div
             ref={rootRef}
-            style={sideWidth ? { left: 12, top: 80, width: Math.min(sideWidth - 24, 448) } : undefined}
+            style={sideWidth ? { right: 12, top: 16, width: Math.min(sideWidth - 24, 448) } : undefined}
             className={
                 sideWidth
                     ? "pointer-events-none absolute z-10 flex flex-col gap-1.5"
                     : `pointer-events-none absolute left-1/2 ${belowHeaderButton ? "top-16" : "top-2"} z-10 flex w-[min(calc(100%-1rem),36rem)] -translate-x-1/2 flex-col gap-1.5`
             }
         >
-            {hasCard ? <CommentCard info={info} collapsed={collapsed} onToggle={onToggleComment} /> : null}
+            {hasCard ? <CommentCard info={info} collapsed={collapsed} onToggle={onToggleComment} tall={sideWidth !== null} /> : null}
             {showTree ? (
-                <TreeStrip reviewTree={reviewTree} currentId={currentId} stops={reviewTree.stops} onSelect={onSelect} />
+                <TreeStrip reviewTree={reviewTree} currentId={currentId} stops={reviewTree.stops} onSelect={onSelect} tall={sideWidth !== null} />
             ) : null}
         </div>
     );

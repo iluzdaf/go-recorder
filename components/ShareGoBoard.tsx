@@ -556,13 +556,6 @@ export default function ShareGoBoard({
                                     whitePlayerName={share.whitePlayerName}
                                     side={reviewSide}
                                     onSideChange={setReviewSide}
-                                    onGoToMove={(moveNumber) => {
-                                        setVariationNodeId(null);
-                                        setVisibleMoveCount(
-                                            Math.max(0, Math.min(moveNumber, share.gameState.moves.length))
-                                        );
-                                        closeShareMenu();
-                                    }}
                                 />
                         }
                     />
