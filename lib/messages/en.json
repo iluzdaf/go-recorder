@@ -183,9 +183,6 @@
     "adminStatusDone": "done",
     "adminStatusFailed": "failed",
     "reviewTitle": "Review",
-    "reviewOpen": "Review",
-    "reviewOpenInProgress": "Review (in progress)",
-    "reviewClose": "Close",
     "reviewWaiting": "A review is on its way. It usually takes about 10 minutes once it starts.",
     "reviewRunning": "Reviewing now. Parts appear as they are ready; the written notes come last.",
     "reviewFailed": "This review couldn't be finished.",
@@ -205,5 +202,6 @@
     "reviewMove": "Move",
     "reviewPlayed": "Played",
     "reviewBetter": "better",
-    "reviewPoints": "points"
+    "reviewPoints": "points",
+    "reviewPlayer": "Player"
 }

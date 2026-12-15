@@ -32,7 +32,8 @@ test('owner approves a shared game, and its share page says a review is on its w
 
     await page.goto(`/shares/${slug}`)
     await page.locator('button[aria-label="Details"]').waitFor()
-    await expect(page.getByRole('button', { name: /^Review/ })).toHaveCount(0)
+    await page.locator('button[aria-label="Details"]').click()
+    await expect(page.getByRole('tab', { name: 'Review' })).toHaveCount(0)
 
 
     await page.goto('/admin')
@@ -55,8 +56,8 @@ test('owner approves a shared game, and its share page says a review is on its w
     // No review job runs in E2E, so the approved review waits.
     await expect(page.getByText('Recent reviews')).toBeVisible()
     await page.goto(`/shares/${slug}`)
-    await page.getByRole('button', { name: 'Review (in progress)' }).click()
+    await page.locator('button[aria-label="Details"]').waitFor()
+    await page.locator('button[aria-label="Details"]').click()
+    await page.getByRole('tab', { name: 'Review' }).click()
     await expect(page.getByText('A review is on its way.', { exact: false })).toBeVisible()
-    await page.getByRole('button', { name: 'Close' }).click()
-    await expect(page.getByRole('button', { name: 'Review (in progress)' })).toBeVisible()
 })

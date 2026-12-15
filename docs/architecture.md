@@ -76,7 +76,7 @@
   - Game shares of at least 30 moves, newest version per game, newest first, until any version is approved.
   - Reviews live in the `reviews` collection, one document per share slug.
 - Share page review (`components/ShareReviewPanel.tsx`, `lib/shareReviewView.ts`)
-  - A Review button appears once a game is approved; the panel shows each player's accuracy, win chance, summary, habits and key moments, and a moment's move number jumps the board there.
+  - Once a game is approved, the Details window gets a Review tab showing each player's accuracy, win chance, summary, habits and key moments, and a moment's move number jumps the board there.
   - While the review runs, the page fetches it again every 15 s, so parts appear as the job writes them.
 
 ## Local Recording

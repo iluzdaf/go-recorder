@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { t } from "../lib/i18n";
 import type { PublicReview, ReviewSide } from "../lib/reviewStore";
+import SegmentedControl from "./SegmentedControl";
 import { isReviewInProgress, readReviewSide, type ReviewSideView } from "../lib/shareReviewView";
 
 const POLL_MS = 15_000;
@@ -124,7 +125,7 @@ function SideReview({ view, onGoToMove }: { view: ReviewSideView; onGoToMove: (m
                                 <button
                                     type="button"
                                     onClick={() => onGoToMove(m.moveNumber)}
-                                    className="font-medium underline"
+                                    className="text-left font-medium underline"
                                 >
                                     {t("reviewMove")} {m.moveNumber}
                                     {m.title ? `: ${m.title}` : ""}
@@ -154,13 +155,11 @@ export default function ShareReviewPanel({
     review,
     blackPlayerName,
     whitePlayerName,
-    onClose,
     onGoToMove,
 }: {
     review: PublicReview;
     blackPlayerName: string | null;
     whitePlayerName: string | null;
-    onClose: () => void;
     onGoToMove: (moveNumber: number) => void;
 }) {
     const [side, setSide] = useState<ReviewSide>("B");
@@ -175,40 +174,21 @@ export default function ShareReviewPanel({
                 : null;
 
     return (
-        <section
-            aria-label={t("reviewTitle")}
-            className="absolute inset-x-2 top-16 bottom-24 z-30 flex flex-col gap-3 overflow-y-auto rounded-lg border border-zinc-300 bg-white p-4 text-zinc-950 shadow-lg dark:border-neutral-700 dark:bg-neutral-800 dark:text-white"
-        >
-            <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold">{t("reviewTitle")}</h2>
-                <button type="button" onClick={onClose} className="text-sm underline">
-                    {t("reviewClose")}
-                </button>
-            </div>
+        <section aria-label={t("reviewTitle")} className="flex flex-col gap-3 text-zinc-950 dark:text-white">
             {status ? <p className="text-sm text-zinc-600 dark:text-zinc-400">{status}</p> : null}
-            <div role="tablist" className="flex gap-2">
-                {(["B", "W"] as const).map((s) => (
-                    <button
-                        key={s}
-                        type="button"
-                        role="tab"
-                        aria-selected={side === s}
-                        onClick={() => setSide(s)}
-                        className={`rounded-full px-3 py-1 text-sm ${
-                            side === s ? "bg-sky-700 text-white" : "bg-zinc-100 dark:bg-neutral-900"
-                        }`}
-                    >
-                        {sideLabel(s, s === "B" ? blackPlayerName : whitePlayerName)}
-                    </button>
-                ))}
-            </div>
+            <SegmentedControl<ReviewSide>
+                ariaLabel={t("reviewPlayer")}
+                value={side}
+                onChange={setSide}
+                options={(["B", "W"] as const).map((s) => {
+                    const label = sideLabel(s, s === "B" ? blackPlayerName : whitePlayerName);
+                    return { value: s, content: label, ariaLabel: label };
+                })}
+            />
             {view ? (
                 <SideReview
                     view={view}
-                    onGoToMove={(moveNumber) => {
-                        onGoToMove(moveNumber);
-                        onClose();
-                    }}
+                    onGoToMove={onGoToMove}
                 />
             ) : (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">
