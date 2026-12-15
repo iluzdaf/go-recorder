@@ -33,7 +33,8 @@ test('owner approves a shared game, and its share page says a review is on its w
     await page.goto(`/shares/${slug}`)
     await page.locator('button[aria-label="Details"]').waitFor()
     await page.locator('button[aria-label="Details"]').click()
-    await expect(page.getByRole('tab', { name: 'Review' })).toHaveCount(0)
+    await page.getByRole('tab', { name: 'Review' }).click()
+    await expect(page.getByText("This game hasn't been reviewed.")).toBeVisible()
 
 
     await page.goto('/admin')
@@ -59,5 +60,5 @@ test('owner approves a shared game, and its share page says a review is on its w
     await page.locator('button[aria-label="Details"]').waitFor()
     await page.locator('button[aria-label="Details"]').click()
     await page.getByRole('tab', { name: 'Review' }).click()
-    await expect(page.getByText('A review is on its way.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Review requested. Starting soon...', { exact: false })).toBeVisible()
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PublicReview } from "../lib/reviewStore";
-import { isReviewInProgress, readReviewSide } from "../lib/shareReviewView";
+import { isReviewInProgress, readReviewSide, reviewProgress } from "../lib/shareReviewView";
 
 const overview = {
     part: "overview",
@@ -76,5 +76,12 @@ describe("isReviewInProgress", () => {
         expect(isReviewInProgress(review({}, "done"))).toBe(false);
         expect(isReviewInProgress(review({}, "failed"))).toBe(false);
         expect(isReviewInProgress(null)).toBe(false);
+    });
+});
+
+describe("reviewProgress", () => {
+    it("counts the parts written so far out of five per player", () => {
+        expect(reviewProgress(review({}, "running"))).toEqual({ ready: 0, total: 10 });
+        expect(reviewProgress(review({ B: { overview, moments: {} }, W: { overview } }, "running"))).toEqual({ ready: 3, total: 10 });
     });
 });

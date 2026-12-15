@@ -199,7 +199,7 @@ export default function ShareGoBoard({
         share.gameState.moves.length
     );
     const [boardReady, setBoardReady] = useState(false);
-    const review = useShareReview(share.slug);
+    const { review, loaded: reviewLoaded } = useShareReview(share.slug);
     const captionCommittedMoveIndexRef = useRef<number | null>(null);
 
     useEffect(() => {
@@ -474,9 +474,9 @@ export default function ShareGoBoard({
                         showSharePageLink={false}
                         sharePath={sharePath}
                         reviewContent={
-                            review ? (
-                                <ShareReviewPanel
+                            <ShareReviewPanel
                                     review={review}
+                                    loaded={reviewLoaded}
                                     blackPlayerName={share.blackPlayerName}
                                     whitePlayerName={share.whitePlayerName}
                                     onGoToMove={(moveNumber) => {
@@ -486,7 +486,6 @@ export default function ShareGoBoard({
                                         closeShareMenu();
                                     }}
                                 />
-                            ) : null
                         }
                     />
                 ) : null}

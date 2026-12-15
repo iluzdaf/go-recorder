@@ -183,8 +183,8 @@
     "adminStatusDone": "done",
     "adminStatusFailed": "failed",
     "reviewTitle": "Review",
-    "reviewWaiting": "A review is on its way. It usually takes about 10 minutes once it starts.",
-    "reviewRunning": "Reviewing now. Parts appear as they are ready; the written notes come last.",
+    "reviewWaiting": "Review requested. Starting soon...",
+    "reviewRunning": "Reviewing...",
     "reviewFailed": "This review couldn't be finished.",
     "reviewNotYet": "Nothing here yet.",
     "reviewNothingForSide": "No review for this player.",
@@ -203,5 +203,8 @@
     "reviewPlayed": "Played",
     "reviewBetter": "better",
     "reviewPoints": "points",
-    "reviewPlayer": "Player"
+    "reviewPlayer": "Player",
+    "reviewChecking": "Checking for a review...",
+    "reviewNone": "This game hasn't been reviewed.",
+    "reviewPartsReady": "{ready} of {total} parts ready."
 }

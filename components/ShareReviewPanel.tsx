@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { t } from "../lib/i18n";
 import type { PublicReview, ReviewSide } from "../lib/reviewStore";
 import SegmentedControl from "./SegmentedControl";
-import { isReviewInProgress, readReviewSide, type ReviewSideView } from "../lib/shareReviewView";
+import { isReviewInProgress, readReviewSide, reviewProgress, type ReviewSideView } from "../lib/shareReviewView";
 
 const POLL_MS = 15_000;
 
 // The shared game's review, fetched again every few seconds while it is still being written.
 export function useShareReview(slug: string) {
     const [review, setReview] = useState<PublicReview | null>(null);
+    const [loaded, setLoaded] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -24,11 +26,14 @@ export function useShareReview(slug: string) {
 
                 if (cancelled) return;
                 setReview(next);
+                setLoaded(true);
                 if (isReviewInProgress(next)) {
                     timer = window.setTimeout(load, POLL_MS);
                 }
             } catch {
-                if (!cancelled) timer = window.setTimeout(load, POLL_MS);
+                if (cancelled) return;
+                setLoaded(true);
+                timer = window.setTimeout(load, POLL_MS);
             }
         }
 
@@ -40,7 +45,47 @@ export function useShareReview(slug: string) {
         };
     }, [slug]);
 
-    return review;
+    return { review, loaded };
+}
+
+function Notice({ busy, children }: { busy?: boolean; children: ReactNode }) {
+    return (
+        <div
+            role="status"
+            className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-700 dark:border-neutral-700 dark:bg-neutral-950 dark:text-zinc-300"
+        >
+            {busy ? <Loader2 size={16} className="shrink-0 animate-spin" /> : null}
+            <span>{children}</span>
+        </div>
+    );
+}
+
+function ReviewStatus({ review }: { review: PublicReview }) {
+    if (review.status === "approved") return <Notice busy>{t("reviewWaiting")}</Notice>;
+    if (review.status === "failed") return <Notice>{t("reviewFailed")}</Notice>;
+    if (review.status !== "running") return null;
+
+    const { ready, total } = reviewProgress(review);
+    return (
+        <div className="flex flex-col gap-2">
+            <Notice busy>
+                {t("reviewRunning")} {t("reviewPartsReady").replace("{ready}", String(ready)).replace("{total}", String(total))}
+            </Notice>
+            <div
+                role="progressbar"
+                aria-label={t("reviewTitle")}
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={ready}
+                className="h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-neutral-800"
+            >
+                <div
+                    className="h-full rounded-full bg-zinc-950 transition-all dark:bg-white"
+                    style={{ width: `${Math.max(4, (ready / total) * 100)}%` }}
+                />
+            </div>
+        </div>
+    );
 }
 
 function percent(value: number | null) {
@@ -153,29 +198,27 @@ function sideLabel(side: ReviewSide, name: string | null) {
 
 export default function ShareReviewPanel({
     review,
+    loaded,
     blackPlayerName,
     whitePlayerName,
     onGoToMove,
 }: {
-    review: PublicReview;
+    review: PublicReview | null;
+    loaded: boolean;
     blackPlayerName: string | null;
     whitePlayerName: string | null;
     onGoToMove: (moveNumber: number) => void;
 }) {
     const [side, setSide] = useState<ReviewSide>("B");
+
+    if (!loaded) return <Notice busy>{t("reviewChecking")}</Notice>;
+    if (!review) return <Notice>{t("reviewNone")}</Notice>;
+
     const view = readReviewSide(review, side);
-    const status =
-        review.status === "approved"
-            ? t("reviewWaiting")
-            : review.status === "running"
-              ? t("reviewRunning")
-              : review.status === "failed"
-                ? t("reviewFailed")
-                : null;
 
     return (
         <section aria-label={t("reviewTitle")} className="flex flex-col gap-3 text-zinc-950 dark:text-white">
-            {status ? <p className="text-sm text-zinc-600 dark:text-zinc-400">{status}</p> : null}
+            <ReviewStatus review={review} />
             <SegmentedControl<ReviewSide>
                 ariaLabel={t("reviewPlayer")}
                 value={side}

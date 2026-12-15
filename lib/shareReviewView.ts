@@ -125,6 +125,18 @@ export function readReviewSide(review: PublicReview, side: ReviewSide): ReviewSi
     };
 }
 
+const PART_NAMES = ["overview", "moments", "groups", "sente", "summary"] as const;
+
+// How many of the review's parts (five per player) have been written so far.
+export function reviewProgress(review: PublicReview) {
+    const total = PART_NAMES.length * 2;
+    const ready = (["B", "W"] as const).reduce(
+        (count, side) => count + PART_NAMES.filter((name) => review.parts[side]?.[name] !== undefined).length,
+        0
+    );
+    return { ready, total };
+}
+
 export function isReviewInProgress(review: PublicReview | null) {
     return review?.status === "approved" || review?.status === "running";
 }
