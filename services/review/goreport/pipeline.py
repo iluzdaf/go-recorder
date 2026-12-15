@@ -291,7 +291,7 @@ def _run_sente(ctx: Ctx, games: list[dict]) -> None:
     run_sente(ctx.cfg, ctx.root, games, force=True, log=ctx.log)
 
 
-NOTE_DIRS = ["game_notes", "group_notes", "sente_notes"]
+NOTE_DIRS = ["game_notes", "group_notes", "sente_notes", "line_comments"]
 SUMMARY_DIRS = ["game_summaries"]
 
 
@@ -413,7 +413,7 @@ def goreport_steps() -> list[Step]:
              outputs=lambda ctx, g: [_per_game(ctx, "sente", g)],
              run=_run_sente),
         Step("notes", True, ["game_report.py", "review_parts.py", "coach.py", "coach_writer.py", "safety_notes.py",
-                             "sente_notes.py", "proverb.py", "themes.py", "reasons.py", "prompts"],
+                             "sente_notes.py", "line_comments.py", "proverb.py", "themes.py", "reasons.py", "prompts"],
              settings=_llm_settings,
              inputs=_explain_inputs,
              outputs=lambda ctx, g: [_derived(ctx, "notes", g)],

@@ -23,6 +23,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from .line_comments import attach
+
 PARTS_SCHEMA_VERSION = 1
 PARTS = ["overview", "moments", "groups", "sente", "summary"]
 
@@ -164,6 +166,7 @@ def key_moments(game, rows, data: Path, cfg, write: bool, skip: set[int] = froze
                  proverb=({"text": csc["text"] if csc["flagged"] else label_line(csc), "flagged": csc["flagged"],
                            "shade": csc["shade"] if csc["flagged"] else []} if csc else None))
         out.append(m)
+    attach(out, facts, notes, data, game, cfg, write)
     return {"moments": out}
 
 
@@ -185,6 +188,7 @@ def group_moments(game, rows, data: Path, cfg, write: bool, th) -> dict[str, Any
         m.update(title=KIND_TITLE[mo["kind"]].capitalize(), theme="groups",
                  group=mo["stones"], cutting_points=mo["cutting_points"])
         out.append(m)
+    attach(out, facts, notes, data, game, cfg, write)
     intro = ("" if plain_level(game["me"]["rank"]) or not any(m["kind"] in ("weakened", "elsewhere") for m in out) else
              "A group left weak can look harmless, because it can still be saved later with exact play. In real games "
              "at your level, the attack usually comes first.")
@@ -220,6 +224,7 @@ def sente_moments(game, rows, data: Path, cfg, write: bool, skip: set[int]) -> d
         m.update(title=PLAIN_SENTE_TITLE[mo["kind"]] if plain else f"You {KIND_TITLE[mo['kind']]}".capitalize(),
                  theme="sente", opponent_last=last)
         out.append(m)
+    attach(out, facts, notes, data, game, cfg, write)
     intro = ("Before you answer, ask whether you have to. If not, look for the biggest move on the board." if plain else
              "Sente is a move your opponent has to answer, so you get to play first again. Gote is a move they can leave, "
              "so they play first elsewhere.")
