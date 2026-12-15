@@ -634,9 +634,11 @@ export default function ShareGoBoard({
                                                     .map((l) => (
                                                         <li key={l.slug} className="flex items-center justify-between gap-3 py-2 text-sm">
                                                             <span className="min-w-0">
-                                                                <span className={`mr-2 inline-block size-2 rounded-full ${l.kind === "better" ? "bg-sky-600 dark:bg-sky-400" : "bg-orange-500 dark:bg-orange-400"}`} />
-                                                                {t(l.kind === "better" ? "reviewLineBetter" : "reviewLineAfter").replace("{move}", String(l.moveNumber))}
-                                                                {l.title ? <span className="block text-zinc-600 dark:text-zinc-400">{l.title}</span> : null}
+                                                                <span className="block font-medium">{l.title ?? t("reviewLineUntitled")}</span>
+                                                                <span className="block text-zinc-600 dark:text-zinc-400">
+                                                                    <span className={`mr-1.5 inline-block size-2 rounded-full ${l.kind === "better" ? "bg-sky-600 dark:bg-sky-400" : "bg-orange-500 dark:bg-orange-400"}`} />
+                                                                    {t(l.kind === "better" ? "reviewLineBetter" : "reviewLineAfter").replace("{move}", String(l.moveNumber))}
+                                                                </span>
                                                             </span>
                                                             <a href={`/shares/${l.slug}`} className="shrink-0 font-medium underline underline-offset-2">
                                                                 {t("sharedVariationOpen")}
