@@ -76,7 +76,7 @@
   - Game shares of at least 30 moves, newest version per game, newest first, until any version is approved.
   - Reviews live in the `reviews` collection, one document per share slug.
 - Share page review (`components/ShareReviewPanel.tsx`, `lib/shareReviewView.ts`)
-  - The Details window has a Review tab: "not reviewed", then a waiting or progress message (parts ready out of 10) while the review runs, and each player's accuracy, win chance, summary, habits and key moments, and a moment's move number jumps the board there.
+  - The Details window has a Review tab: "not reviewed", then a waiting or progress message (parts ready out of 10) while the review runs, and each player's accuracy, moves by quality (count and share), win chance, summary, habits and key moments, and a moment's move number jumps the board there.
   - While the review runs, the page fetches it again every 15 s, so parts appear as the job writes them.
 
 ## Local Recording

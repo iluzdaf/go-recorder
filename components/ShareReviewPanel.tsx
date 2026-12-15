@@ -118,6 +118,48 @@ function WinChanceChart({ values }: { values: number[] }) {
     );
 }
 
+const LABEL_ORDER = ["brilliant", "best", "good", "inaccuracy", "mistake", "blunder"] as const;
+const LABEL_DOT: Record<(typeof LABEL_ORDER)[number], string> = {
+    brilliant: "bg-cyan-500",
+    best: "bg-green-600",
+    good: "bg-lime-500",
+    inaccuracy: "bg-yellow-400",
+    mistake: "bg-orange-500",
+    blunder: "bg-red-600",
+};
+
+function MoveLabels({ labels }: { labels: Record<string, number> }) {
+    const total = LABEL_ORDER.reduce((sum, label) => sum + (labels[label] ?? 0), 0);
+    if (total === 0) return null;
+
+    return (
+        <section className="flex flex-col gap-1">
+            <h3 className="text-sm font-semibold">{t("reviewMoveLabels")}</h3>
+            <table className="w-full text-sm">
+                <tbody>
+                    {LABEL_ORDER.map((label) => {
+                        const count = labels[label] ?? 0;
+                        return (
+                            <tr key={label} className="border-b border-zinc-100 last:border-0 dark:border-neutral-800">
+                                <td className="py-1">
+                                    <span className="inline-flex items-center gap-2">
+                                        <span className={`h-2.5 w-2.5 rounded-full ${LABEL_DOT[label]}`} aria-hidden />
+                                        {t(`reviewLabel_${label}`)}
+                                    </span>
+                                </td>
+                                <td className="py-1 text-right tabular-nums">{count}</td>
+                                <td className="w-14 py-1 text-right tabular-nums text-zinc-600 dark:text-zinc-400">
+                                    {Math.round((count / total) * 100)}%
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+        </section>
+    );
+}
+
 function SideReview({ view, onGoToMove }: { view: ReviewSideView; onGoToMove: (moveNumber: number) => void }) {
     return (
         <div className="flex flex-col gap-4">
@@ -136,6 +178,7 @@ function SideReview({ view, onGoToMove }: { view: ReviewSideView; onGoToMove: (m
                     ))}
                 </dl>
             ) : null}
+            {view.labels ? <MoveLabels labels={view.labels} /> : null}
             <WinChanceChart values={view.winChance} />
             {view.summary ? <p className="text-sm leading-6">{view.summary}</p> : null}
             {view.habits.length > 0 ? (

@@ -206,5 +206,12 @@
     "reviewPlayer": "Player",
     "reviewChecking": "Checking for a review...",
     "reviewNone": "This game hasn't been reviewed.",
-    "reviewPartsReady": "{ready} of {total} parts ready."
+    "reviewPartsReady": "{ready} of {total} parts ready.",
+    "reviewMoveLabels": "Moves by quality",
+    "reviewLabel_brilliant": "Brilliant",
+    "reviewLabel_best": "Best",
+    "reviewLabel_good": "Good",
+    "reviewLabel_inaccuracy": "Inaccuracy",
+    "reviewLabel_mistake": "Mistake",
+    "reviewLabel_blunder": "Blunder"
 }
