@@ -220,5 +220,7 @@
     "reviewTreeStart": "Start",
     "reviewCommentLabel": "Comment",
     "reviewCommentShow": "Show the comment",
-    "reviewCommentHide": "Hide the comment"
+    "reviewCommentHide": "Hide the comment",
+    "sharedVariationOpen": "Open this variation",
+    "sharedVariationParent": "A variation of a shared game · Open the game"
 }

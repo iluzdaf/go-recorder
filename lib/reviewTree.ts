@@ -6,12 +6,13 @@ import GameTree, { type GameTreeNode, type NodeData } from "@sabaki/immutable-ga
 
 import type { Move, Stone } from "../components/types";
 import type { PublicReview, ReviewSide } from "./reviewStore";
+import type { SharedVariation } from "./sharedVariations";
 import { WHY_TITLES } from "./shareReviewView";
 
 const COLUMNS = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
 const SGF_LETTERS = "abcdefghijklmnopqrstuvwxyz";
 
-export type VariationKind = "better" | "after";
+export type VariationKind = "better" | "after" | "shared";
 
 export type ReviewTree = {
     tree: GameTree;
@@ -27,6 +28,8 @@ export type TreeNodeInfo = {
     number: number;
     title: string | null;
     comment: string | null;
+    /** For a move of a variation someone shared from this game: that variation's share slug. */
+    sharedSlug: string | null;
     /** SGF labels (LB) on this move: numbers or letters shown on points of the board, e.g. earlier moves a comment
      * names by number. */
     labels: { x: number; y: number; label: string }[];
@@ -185,11 +188,13 @@ export function buildReviewTree({
     moves,
     review,
     side,
+    sharedVariations = [],
 }: {
     boardSize: number;
     moves: Move[];
     review: PublicReview | null;
     side: ReviewSide;
+    sharedVariations?: SharedVariation[];
 }): ReviewTree {
     const mainIds: number[] = [];
     const momentIds: number[] = [];
@@ -243,6 +248,28 @@ export function buildReviewTree({
             addLine(beforeId, m.better, placed.better, mover, "better", m.title ?? "The better move");
             addLine(playedId, m.after, placed.after, other(mover), "after",
                 m.title ?? (m.played ? `What ${m.played} allows` : "What the move played allows"));
+        }
+
+        // variations people shared from this game, as grey branches; ones that start alike share their first moves
+        for (const v of sharedVariations) {
+            let parent = mainIds[v.baseMoveCount];
+            if (parent === undefined) continue;
+            v.moves.forEach((move, i) => {
+                const data = moveData(move);
+                const color = move.color;
+                const same = draft
+                    .get(parent)
+                    ?.children.find((c) => c.data.GV?.[0] === "shared" && c.data[color]?.[0] === data[color][0]);
+                if (same) {
+                    parent = same.id;
+                    return;
+                }
+                const node: NodeData = { ...data, GV: ["shared"] };
+                if (i === 0) node.N = ["A shared variation"];
+                node.SL = [v.slug];
+                const id = draft.appendNode(parent, node, { disableMerging: true });
+                if (id !== null) parent = id;
+            });
         }
     });
 
@@ -310,6 +337,7 @@ export function nodeInfo(tree: GameTree, id: number): TreeNodeInfo {
         number,
         title: titled?.data.N?.[0] !== undefined ? String(titled.data.N[0]) : null,
         comment: node?.data.C?.[0] !== undefined ? String(node.data.C[0]) : null,
+        sharedSlug: node?.data.SL?.[0] !== undefined ? String(node.data.SL[0]) : null,
         labels: (node?.data.LB ?? []).flatMap((value) => {
             const [point, label] = String(value).split(":");
             const x = SGF_LETTERS.indexOf(point?.[0] ?? "");

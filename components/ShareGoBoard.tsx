@@ -45,6 +45,7 @@ import ShareBoardActionBar from "./ShareBoardActionBar";
 import SgfSharePanel from "./SgfSharePanel";
 import ShareReviewPanel, { useShareReview } from "./ShareReviewPanel";
 import ReviewTreeOverlay from "./ReviewTreeOverlay";
+import type { SharedVariation } from "../lib/sharedVariations";
 import type { ReviewSide } from "../lib/reviewStore";
 import {
     buildReviewTree,
@@ -145,6 +146,26 @@ export function CapturedVariationMoveCaption({
     );
 }
 
+// Variations people shared from this game, shown as grey branches of its tree. A failed lookup shows none.
+function useSharedVariations(slug: string) {
+    const [variations, setVariations] = useState<SharedVariation[]>([]);
+
+    useEffect(() => {
+        let cancelled = false;
+        fetch(`/api/shares/${slug}/variations`, { cache: "no-store" })
+            .then((response) => (response.ok ? response.json() : { variations: [] }))
+            .then((body: { variations?: SharedVariation[] }) => {
+                if (!cancelled && Array.isArray(body.variations)) setVariations(body.variations);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [slug]);
+
+    return variations;
+}
+
 export default function ShareGoBoard({
     share,
     onReady,
@@ -212,6 +233,7 @@ export default function ShareGoBoard({
     );
     const [boardReady, setBoardReady] = useState(false);
     const { review, loaded: reviewLoaded } = useShareReview(share.slug);
+    const sharedVariations = useSharedVariations(share.slug);
     const [reviewSide, setReviewSide] = useState<ReviewSide>("B");
     // The review variation move shown, with the tree it belongs to; none on the game itself (then
     // visibleMoveCount says where)
@@ -224,8 +246,9 @@ export default function ShareGoBoard({
                 moves: share.gameState.moves,
                 review,
                 side: reviewSide,
+                sharedVariations,
             }),
-        [review, reviewSide, share.boardSize, share.gameState.moves]
+        [review, reviewSide, share.boardSize, share.gameState.moves, sharedVariations]
     );
     // node ids may change when the tree is rebuilt (more of the review came in), so a rebuilt tree starts back
     // on the game
@@ -581,6 +604,7 @@ export default function ShareGoBoard({
                         onSelect={goToNode}
                         belowHeaderButton={isOverlayHeader}
                         boardRef={gobanWrapperRef}
+                        parentSlug={share.draftKind === "variation" ? share.parentShareSlug : null}
                     />
                 ) : null}
                 {!pendingVariationInput ? (

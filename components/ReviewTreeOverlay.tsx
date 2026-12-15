@@ -129,13 +129,15 @@ export function CommentCard({
     /** Beside the board there is room for a longer comment. */
     tall?: boolean;
 }) {
-    if (!info.title && !info.comment) return null;
+    if (!info.title && !info.comment && !info.sharedSlug) return null;
     const accent =
         info.kind === "better"
             ? "border-l-sky-600 dark:border-l-sky-400"
             : info.kind === "after"
               ? "border-l-orange-500 dark:border-l-orange-400"
-              : "border-l-zinc-950 dark:border-l-white";
+              : info.kind === "shared"
+                ? "border-l-zinc-400 dark:border-l-zinc-500"
+                : "border-l-zinc-950 dark:border-l-white";
 
     return (
         <section
@@ -149,6 +151,14 @@ export function CommentCard({
                         <p className={`mt-0.5 ${tall ? "max-h-[55dvh]" : "max-h-[22dvh]"} overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300`}>
                             {info.comment}
                         </p>
+                    ) : null}
+                    {info.sharedSlug ? (
+                        <a
+                            href={`/shares/${info.sharedSlug}`}
+                            className="mt-0.5 inline-block text-sm font-medium underline underline-offset-2"
+                        >
+                            {t("sharedVariationOpen")}
+                        </a>
                     ) : null}
                 </div>
                 {info.comment ? (
@@ -177,6 +187,7 @@ export default function ReviewTreeOverlay({
     onSelect,
     belowHeaderButton = false,
     boardRef,
+    parentSlug = null,
 }: {
     reviewTree: ReviewTree;
     currentId: number;
@@ -189,11 +200,13 @@ export default function ReviewTreeOverlay({
     belowHeaderButton?: boolean;
     /** The board, so the cards can sit to its right when there is room, instead of over its top edge. */
     boardRef?: RefObject<HTMLElement | null>;
+    /** On a shared variation: the shared game it was made from. */
+    parentSlug?: string | null;
 }) {
     const rootRef = useRef<HTMLDivElement>(null);
     const [sideWidth, setSideWidth] = useState<number | null>(null);
-    const hasCard = Boolean(info.title || info.comment);
-    const shown = showTree || hasCard;
+    const hasCard = Boolean(info.title || info.comment || info.sharedSlug);
+    const shown = showTree || hasCard || Boolean(parentSlug);
 
     useEffect(() => {
         const area = rootRef.current?.parentElement;
@@ -221,6 +234,14 @@ export default function ReviewTreeOverlay({
                     : `pointer-events-none absolute left-1/2 ${belowHeaderButton ? "top-16" : "top-2"} z-10 flex w-[min(calc(100%-1rem),36rem)] -translate-x-1/2 flex-col gap-1.5`
             }
         >
+            {parentSlug ? (
+                <a
+                    href={`/shares/${parentSlug}`}
+                    className="pointer-events-auto self-start rounded-full border border-zinc-200 bg-white/95 px-3 py-1.5 text-sm font-medium text-zinc-950 underline-offset-2 shadow-lg hover:underline dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-white"
+                >
+                    {t("sharedVariationParent")}
+                </a>
+            ) : null}
             {hasCard ? <CommentCard info={info} collapsed={collapsed} onToggle={onToggleComment} tall={sideWidth !== null} /> : null}
             {showTree ? (
                 <TreeStrip reviewTree={reviewTree} currentId={currentId} stops={reviewTree.stops} onSelect={onSelect} tall={sideWidth !== null} />

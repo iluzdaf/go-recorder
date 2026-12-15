@@ -51,6 +51,8 @@
   - The pause switch (`review_settings/main`); owner only.
 - `/api/shares/[slug]/review`
   - A shared game's review as far as it has got: status and parts, never the SGF, cost or error text; 404 when there is none.
+- `/api/shares/[slug]/variations`
+  - The variations shared from this game (`parent_share_slug`), each with its slug, the move it branches after and its own moves; ones that no longer start from the game's moves are left out (`lib/sharedVariations.ts`).
 - `/changelog`
   - Displays release notes.
 - `/privacy`
@@ -85,6 +87,7 @@
   - |< and >| stop at the start, that player's key moments and the end; < and > step along the current line, into a variation and back out.
   - The comment card (title and comment, ⌄ to hide the comment) and the tree strip float over the top of the board, or to its right when there is room (landscape); only the cards take taps. The strip hides its scroll bars. The strip shows only when the tree has variations; each branch takes the first free row below its parent.
   - Tapping the board in a review variation starts a new variation draft from that position, as on the game.
+  - Variations shared from the game appear as grey branches ("A shared variation", with a link to open it); ones that start alike share their first moves. A shared variation's page links back to its game.
 
 ## Local Recording
 

@@ -95,7 +95,7 @@ describe("buildReviewTree", () => {
         expect(better.data).toMatchObject({ B: ["ee"], N: ["The costliest opening move"] });
         expect(better.data.C).toBeUndefined();
         expect(better.children).toHaveLength(1);
-        expect(nodeInfo(tree, better.children[0].id)).toEqual({ kind: "better", number: 2, title: "The costliest opening move", comment: "The better move is 1 at E5, and 2 at D4 can't cut.", labels: [] });
+        expect(nodeInfo(tree, better.children[0].id)).toEqual({ kind: "better", number: 2, title: "The costliest opening move", comment: "The better move is 1 at E5, and 2 at D4 can't cut.", sharedSlug: null, labels: [] });
         expect(better.children[0].children).toHaveLength(0);
 
         // what the move allows hangs off move 3, starting with the opponent; an empty comment is left out
