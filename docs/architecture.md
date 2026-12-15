@@ -39,12 +39,18 @@
   - Renders share previews.
 - `/admin`
   - The owner's review queue: shared games not yet approved for a review, newest first, each with Approve. There is no decline.
+  - This month's spend against the cap, the pause switch, and the recent reviews with their status and cost.
   - Off (404) unless `OWNER_KEY` is set; shows only an owner-key form until the device is unlocked.
   - Not indexed by search engines.
 - `/api/admin/session`
   - Checks the owner key and sets the `go_owner` cookie (HttpOnly, SameSite=Strict, a year): a value derived from the key, never the key (`lib/ownerAuth.ts`).
 - `/api/admin/reviews`
-  - Saves the owner's approval for a shared game (`lib/reviewStore.ts`); refuses anyone without the owner cookie.
+  - Approves a review: saves the game as SGF in `reviews/<slug>` and starts the review job unless one is running (`lib/reviewJob.ts`).
+  - Refused without the owner cookie, while paused, for games under 30 moves, and once the month's cap is reached (`lib/reviewBudget.ts`).
+- `/api/admin/settings`
+  - The pause switch (`review_settings/main`); owner only.
+- `/api/shares/[slug]/review`
+  - A shared game's review as far as it has got: status and parts, never the SGF, cost or error text; 404 when there is none.
 - `/changelog`
   - Displays release notes.
 - `/privacy`
@@ -68,7 +74,10 @@
   - Game shares carry the local game's random id (`source_record_id`) so re-shares of one edited game group together in the review queue; the share API never returns it.
 - Review queue (`lib/reviewQueue.ts`)
   - Game shares of at least 30 moves, newest version per game, newest first, until any version is approved.
-  - Approvals live in the `reviews` collection, one document per share slug. Approving only records it for now.
+  - Reviews live in the `reviews` collection, one document per share slug.
+- Share page review (`components/ShareReviewPanel.tsx`, `lib/shareReviewView.ts`)
+  - A Review button appears once a game is approved; the panel shows each player's accuracy, win chance, summary, habits and key moments, and a moment's move number jumps the board there.
+  - While the review runs, the page fetches it again every 15 s, so parts appear as the job writes them.
 
 ## Local Recording
 
@@ -198,14 +207,10 @@
   - Python package `goreport`: KataGo-based game review pipeline (analysis, move labels, key moments, group safety, sente and gote, written notes).
   - Planned as a FastAPI service on Cloud Run with an L4 GPU, deployed separately like the detection service.
   - Separate from the detection service: needs a GPU and runs for minutes in the background, while detection answers in seconds on a CPU.
-  - Scales to zero: an instance starts per review and stops when idle.
-  - A new backend boundary; not part of the Next.js app. Not deployed or wired into the app yet.
-- Planned contract:
-  - `POST /review` takes a shared game id, behind an API key like detection.
-  - Runs the pipeline steps and writes each part of the review as it finishes, so the shared page fills in step by step.
-  - `GET /health` for readiness probes and the post-deploy check.
-  - A queue sends one game per request; a monthly budget caps how many games are reviewed.
-- Today: the pipeline runs from the command line (`python -m goreport review <file.sgf>`); the FastAPI layer comes with the container.
+  - Runs as a Cloud Run job (`REVIEW_MODE=job`, `app/job.py`): an approval starts an execution, which runs every approved review one after another and exits, so nothing is billed while idle.
+  - Each review part is uploaded to `reviews/<slug>` as soon as goreport writes it, so the shared page fills in step by step.
+  - A new backend boundary; the app only starts the job (Cloud Run Admin API) and reads Firestore.
+- The same image also serves `POST /review` and `GET /health` (FastAPI) for local runs and tests.
 - See `docs/review-service.md` for status, local development, CI and licences.
 
 ## Copy And Changelog

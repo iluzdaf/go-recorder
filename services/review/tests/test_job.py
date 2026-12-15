@@ -1,0 +1,135 @@
+"""The Cloud Run job's own logic, with Firestore and goreport replaced by small fakes."""
+
+from __future__ import annotations
+
+import json
+import os
+from datetime import timedelta
+
+import pytest
+
+from app import job
+
+
+class FakeSnap:
+    def __init__(self, ref):
+        self.reference, self.id = ref, ref.id
+        self.exists = ref.id in ref.store
+
+    def get(self, field, **_):
+        return self.reference.store[self.id].get(field)
+
+    def to_dict(self):
+        return dict(self.reference.store[self.id])
+
+
+class FakeRef:
+    def __init__(self, store, doc_id):
+        self.store, self.id = store, doc_id
+        self.updates: list[dict] = []
+
+    def get(self, transaction=None):
+        return FakeSnap(self)
+
+    def update(self, fields):
+        self.updates.append(fields)
+        doc = self.store[self.id]
+        for path, value in fields.items():
+            *parents, last = path.split(".")
+            target = doc
+            for p in parents:
+                target = target.setdefault(p, {})
+            target[last] = value
+
+
+def test_changed_parts_reports_each_written_part_once(tmp_path):
+    (tmp_path / "abc-b").mkdir()
+    (tmp_path / "abc-w").mkdir()
+    (tmp_path / "abc-b" / "overview.json").write_text('{"part": "overview"}')
+    (tmp_path / "abc-w" / "moments.json").write_text('{"part": "moments"}')
+    seen: dict[str, float] = {}
+
+    first = job.changed_parts(tmp_path, seen)
+    assert first == {"parts.B.overview": '{"part": "overview"}', "parts.W.moments": '{"part": "moments"}'}
+    assert job.changed_parts(tmp_path, seen) == {}
+
+    path = tmp_path / "abc-b" / "overview.json"
+    path.write_text('{"part": "overview", "v": 2}')
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 5))
+    assert job.changed_parts(tmp_path, seen) == {"parts.B.overview": '{"part": "overview", "v": 2}'}
+
+
+def test_changed_parts_with_no_review_yet(tmp_path):
+    assert job.changed_parts(tmp_path / "missing", {}) == {}
+
+
+def _review_store(tmp_path, monkeypatch):
+    monkeypatch.setenv("GOREPORT_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(job, "UPLOAD_EVERY_SECONDS", 0.01)
+    store = {"a1b2c3d4": {"status": "running", "sgf": "(;GM[1]SZ[19];B[pd])"}}
+    return store, FakeRef(store, "a1b2c3d4")
+
+
+def test_run_one_uploads_parts_and_marks_done(tmp_path, monkeypatch):
+    store, ref = _review_store(tmp_path, monkeypatch)
+
+    def fake_review(cfg, sgf_path, side, notes):
+        assert open(sgf_path).read() == "(;GM[1]SZ[19];B[pd])"
+        assert notes is True and side is None
+        for gid in ("g-b", "g-w"):
+            d = tmp_path / "review" / gid
+            d.mkdir(parents=True)
+            (d / "overview.json").write_text(json.dumps({"part": "overview", "game_id": gid}))
+        return ["g-b", "g-w"]
+
+    monkeypatch.setattr("goreport.cli.cmd_review", fake_review)
+    job.run_one(ref)
+
+    doc = store["a1b2c3d4"]
+    assert doc["status"] == "done" and doc["error"] is None
+    assert json.loads(doc["parts"]["B"]["overview"])["game_id"] == "g-b"
+    assert json.loads(doc["parts"]["W"]["overview"])["game_id"] == "g-w"
+    assert doc["cost_usd"] >= 0 and "run_seconds" in doc
+
+
+def test_run_one_marks_a_short_game_failed(tmp_path, monkeypatch):
+    store, ref = _review_store(tmp_path, monkeypatch)
+    monkeypatch.setattr("goreport.cli.cmd_review", lambda *a: [])
+
+    job.run_one(ref)
+
+    assert store["a1b2c3d4"]["status"] == "failed"
+    assert "too short" in store["a1b2c3d4"]["error"]
+
+
+def test_run_one_keeps_the_error_when_goreport_fails(tmp_path, monkeypatch):
+    store, ref = _review_store(tmp_path, monkeypatch)
+
+    def boom(*a):
+        raise RuntimeError("KataGo exited")
+
+    monkeypatch.setattr("goreport.cli.cmd_review", boom)
+    job.run_one(ref)
+
+    assert store["a1b2c3d4"]["status"] == "failed"
+    assert store["a1b2c3d4"]["error"] == "RuntimeError: KataGo exited"
+
+
+@pytest.mark.parametrize("hours,expected", [("1.25", 1.25 / 3600), ("3.6", 0.001)])
+def test_cost_per_second(monkeypatch, hours, expected):
+    monkeypatch.setenv("REVIEW_COST_PER_HOUR_USD", hours)
+    assert job.cost_per_second() == pytest.approx(expected)
+
+
+def test_stale_after_is_longer_than_a_review():
+    assert job.STALE_AFTER > timedelta(minutes=30)
+
+
+def test_run_one_fails_an_approval_without_a_game_record(tmp_path, monkeypatch):
+    store, ref = _review_store(tmp_path, monkeypatch)
+    del store["a1b2c3d4"]["sgf"]
+    monkeypatch.setattr("goreport.cli.cmd_review", lambda *a: pytest.fail("should not run"))
+
+    job.run_one(ref)
+
+    assert store["a1b2c3d4"]["status"] == "failed"

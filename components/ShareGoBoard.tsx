@@ -43,6 +43,7 @@ import {
 import ConfirmDialog from "./ConfirmDialog";
 import ShareBoardActionBar from "./ShareBoardActionBar";
 import SgfSharePanel from "./SgfSharePanel";
+import ShareReviewPanel, { useShareReview } from "./ShareReviewPanel";
 import useActionBarDrag from "./useActionBarDrag";
 import useBoardGeometry from "./useBoardGeometry";
 import useShareMenu from "./useShareMenu";
@@ -198,6 +199,8 @@ export default function ShareGoBoard({
         share.gameState.moves.length
     );
     const [boardReady, setBoardReady] = useState(false);
+    const review = useShareReview(share.slug);
+    const [reviewOpen, setReviewOpen] = useState(false);
     const captionCommittedMoveIndexRef = useRef<number | null>(null);
 
     useEffect(() => {
@@ -471,6 +474,28 @@ export default function ShareGoBoard({
                         qrCodeDataUrl={shareQrCodeDataUrl}
                         showSharePageLink={false}
                         sharePath={sharePath}
+                    />
+                ) : null}
+                {review && !reviewOpen ? (
+                    <button
+                        type="button"
+                        onClick={() => setReviewOpen(true)}
+                        className="absolute top-3 right-3 z-20 rounded-full bg-sky-700 px-4 py-2 text-sm font-medium text-white shadow-lg hover:bg-sky-600"
+                    >
+                        {review.status === "done" ? t("reviewOpen") : t("reviewOpenInProgress")}
+                    </button>
+                ) : null}
+                {review && reviewOpen ? (
+                    <ShareReviewPanel
+                        review={review}
+                        blackPlayerName={share.blackPlayerName}
+                        whitePlayerName={share.whitePlayerName}
+                        onClose={() => setReviewOpen(false)}
+                        onGoToMove={(moveNumber) =>
+                            setVisibleMoveCount(
+                                Math.max(0, Math.min(moveNumber, share.gameState.moves.length))
+                            )
+                        }
                     />
                 ) : null}
                 {pendingVariationInput ? (

@@ -12,7 +12,7 @@ function fullGameMoves(count: number) {
     }))
 }
 
-test('owner unlocks the review queue and approves a shared game', async ({ page, request }) => {
+test('owner approves a shared game, and its share page says a review is on its way', async ({ page, request }) => {
     test.skip(ownerKey.length < 32, 'OWNER_KEY is not set')
 
     const black = `Queue ${Date.now()}`
@@ -28,6 +28,12 @@ test('owner unlocks the review queue and approves a shared game', async ({ page,
         },
     })
     expect(created.ok()).toBe(true)
+    const { slug } = (await created.json()) as { slug: string }
+
+    await page.goto(`/shares/${slug}`)
+    await page.locator('button[aria-label="Details"]').waitFor()
+    await expect(page.getByRole('button', { name: /^Review/ })).toHaveCount(0)
+
 
     await page.goto('/admin')
     await page.getByLabel('Owner key').fill('not the key')
@@ -45,4 +51,12 @@ test('owner unlocks the review queue and approves a shared game', async ({ page,
     await page.reload()
     await expect(page.getByRole('button', { name: 'Unlock' })).toHaveCount(0)
     await expect(page.getByRole('listitem').filter({ hasText: black })).toHaveCount(0)
+
+    // No review job runs in E2E, so the approved review waits.
+    await expect(page.getByText('Recent reviews')).toBeVisible()
+    await page.goto(`/shares/${slug}`)
+    await page.getByRole('button', { name: 'Review (in progress)' }).click()
+    await expect(page.getByText('A review is on its way.', { exact: false })).toBeVisible()
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('button', { name: 'Review (in progress)' })).toBeVisible()
 })
