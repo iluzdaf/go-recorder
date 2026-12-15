@@ -30,7 +30,8 @@ def test_line_facts_say_who_plays_and_drop_contact_only_facts():
 def test_blank_comments_are_fine_and_filler_is_refused():
     f, note = _fact(), _note()
     lf = lc.line_facts(f, note)
-    good = {"better": ["D5 joins your stones.", "", "C5 puts White C4 in atari."], "after": ["White cuts at D5.", ""]}
+    good = {"better": ["With D5 your stones on the left are one group.", "", ""],
+            "after": ["After D5, your E5 stone has to run.", ""]}
     assert lc.validate(good, lf, f, note) == []
     bad = {"better": ["", "White answers at C4.", ""], "after": ["", ""]}
     assert any("does nothing that needs explaining" in e for e in lc.validate(bad, lf, f, note))
@@ -47,14 +48,14 @@ def test_comments_follow_the_note_rules():
     assert "not on the board: J9, A1" in joined
 
 
-def test_at_most_three_comments_a_line():
+def test_at_most_two_comments_a_line():
     f, note = _fact(), _note()
     f["best_line"] *= 2
     f["best_line_purposes"] = [{"n": i, "does": ["captures a stone"]} for i in range(1, 7)]
     note["best_len"] = 6
     lf = lc.line_facts(f, note)
-    many = {"better": ["D5 captures a stone."] * 4 + ["", ""], "after": ["", ""]}
-    assert any("has 4 comments" in e for e in lc.validate(many, lf, f, note))
+    many = {"better": ["After D5, the corner is safe."] * 3 + ["", "", ""], "after": ["", ""]}
+    assert any("has 3 comments" in e for e in lc.validate(many, lf, f, note))
 
 
 def test_written_once_then_cached_and_rewritten_when_the_note_changes(tmp_path):
@@ -67,15 +68,15 @@ def test_written_once_then_cached_and_rewritten_when_the_note_changes(tmp_path):
             calls.append(prompt)
             if len(calls) == 1:   # the first answer fails a check; the retry is told why
                 return {"better": [{"n": 1, "comment": "D5 is worth 3 points."}], "after": []}
-            return {"better": [{"n": 1, "comment": "D5 joins your stones. "}], "after": []}
+            return {"better": [{"n": 1, "comment": "With D5 your stones are one group. "}], "after": []}
         return run
 
     got = lc.write_comments([(_fact(), _note())], path, make_runner, "test")
-    assert got[30]["better"] == ["D5 joins your stones.", "", ""] and len(calls) == 2
+    assert got[30]["better"] == ["With D5 your stones are one group.", "", ""] and len(calls) == 2
     assert "failed these checks" in calls[1]
     assert json.loads(path.read_text())[0]["author"] == "test"
 
-    assert lc.write_comments([(_fact(), _note())], path, make_runner, "test")[30]["better"][0] == "D5 joins your stones."
+    assert lc.write_comments([(_fact(), _note())], path, make_runner, "test")[30]["better"][0] == "With D5 your stones are one group."
     assert len(calls) == 2                         # cached
     assert lc.write_comments([(_fact(), dict(_note(), text="Changed."))], path, None, "test") == {}
 
@@ -95,5 +96,13 @@ def test_sparse_answers_become_one_entry_per_move_and_must_name_their_move():
                        "after": "none"}, lf)
     assert len(bad["errors"]) == 3
     # a comment in the wrong slot: it talks about C5 but sits on move 1, D5
-    misplaced = {"better": ["C5 puts White C4 in atari.", "", ""], "after": ["", ""]}
+    misplaced = {"better": ["With C5, White C4 cannot escape.", "", ""], "after": ["", ""]}
     assert any("must be about move 1, D5" in e for e in lc.validate(misplaced, lf, f, note))
+
+
+def test_comments_that_only_say_what_the_board_shows_are_refused():
+    f, note = _fact(), _note()
+    lf = lc.line_facts(f, note)
+    for text in ("D5 joins your stones.", "White answers at D5."):
+        errs = lc.validate({"better": [text, "", ""], "after": ["", ""]}, lf, f, note)
+        assert any("only says what the board shows" in e for e in errs), text

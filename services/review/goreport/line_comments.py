@@ -61,13 +61,17 @@ and a teacher's note already explains it (below). The board now shows two lines,
 - better_line: what the player should have played instead, then the best replies. Move 1 is the better move.
 - after_line: what the player's move allows: the opponent's best answer, then the best play after it.
 
-Most moves need no comment: the stones and their numbers speak for themselves. Comment on a move only if the reader
-needs it explained to follow what is happening: at most three moves per line, often fewer, sometimes none:
-- a move whose "does" holds something that matters: an atari, a capture, a cut, a connection that saves stones,
-  protecting a cutting point;
-- the move where the line's point becomes clear, tied to the note (for example the capture that shows why the
-  better move was bigger).
-Never comment just to say who plays where. Never repeat a point an earlier comment made.
+The reader steps through the moves on a board, so they SEE every move: where it is, what it cuts, connects,
+ataris or captures. A comment that says what the board already shows is noise; leave such moves blank. Comment
+only to say what the board cannot show, and only where it helps follow the line: at most two moves per line, often
+one, sometimes none:
+- why the move matters: what it threatens, saves or prevents, or a cutting point it quietly protects;
+- what follows from it: a ladder that works, a group that can no longer escape or live;
+- the move where the line's point becomes clear, tied to the note (for example why the area the better move
+  takes is bigger than what the move played got).
+Bad: "B14 cuts White B13 and B15 apart." "White answers at A14." "R1 captures the stone at R2." (the board shows it)
+Good: "After B14, the White stones on the left can't both live." "With P2, the chain at Q2 can't escape the ladder."
+Never repeat a point an earlier comment or the note made.
 
 Use ONLY the facts given. Each move lists who plays it ("by": you or your opponent, and the colour) and what it
 verifiably does ("does"). In a comment, name the move's point and say what matters about it the way a teacher
@@ -81,8 +85,8 @@ Writing rules:
 - NO numbers or statistics: no point counts, percentages or win chances. The only digits allowed are coordinates.
 - Name only points on the board: the moves of the two lines, the move played, and stones already on the board.
 - Never mention KataGo, the engine or an AI, and don't hedge with "expects" or "prefers".
-- List only the moves you comment on, each as {"n": its number in the line, "comment": ...}. Each comment starts
-  with that move's own point, e.g. {"n": 2, "comment": "P2 puts the chain at Q2 in atari."}.
+- List only the moves you comment on, each as {"n": its number in the line, "comment": ...}. Each comment names
+  that move's own point, e.g. {"n": 2, "comment": "With P2, the chain at Q2 can't escape the ladder."}.
 """
 
 _VOICE = Path(__file__).parent / "prompts" / "voice.md"
@@ -90,8 +94,13 @@ if _VOICE.exists():   # the same house voice as the notes; the rules above win
     RULES += ("\nVoice (the rules above win where they differ):\n" + _VOICE.read_text().split("\n", 1)[1])
 
 MIN_WORDS, MAX_WORDS = 3, 45
-MAX_PER_LINE = 3
+MAX_PER_LINE = 2
 GUESSING = re.compile(r"\btrying to\b|\btak(?:e|es|ing) control\b|\binitiative\b|\b(?:good|strong|big|great) move\b", re.I)
+# "R1 captures the stone at R2." and nothing more: the board shows that
+SAYS_WHAT_BOARD_SHOWS = re.compile(
+    r"^\s*(?:(?:White|Black|You|Your opponent)\s+(?:plays|answers|responds)\s+(?:at\s+)?[A-T]\d{1,2}\.?\s*$|"
+    r"[A-T]\d{1,2}\s+(?:cuts|connects|joins|captures|puts|ataris|answers|extends|blocks|plays)\b[^,;.]*\.?\s*$)",
+    re.I)
 # Kifu-Sensei's contact phrases: true, but they read like a machine and say nothing about why the move matters
 MECHANICAL = re.compile(r"\breach(?:es|ing)? around\b|\bdirectly (?:against|challeng\w*|attack\w*)\b|"
                         r"\bsolidly next to\b|\bis played\b|\bdoes nothing\b", re.I)
@@ -178,6 +187,8 @@ def validate(answer: dict[str, Any], lf: dict[str, Any], f: dict[str, Any], note
                 errs.append(f"{where}: don't guess intentions or judge the move; remove: " + ", ".join(guess))
             if "/" in text:
                 errs.append(f"{where}: write the points out in words, not with slashes")
+            if SAYS_WHAT_BOARD_SHOWS.match(text):
+                errs.append(f"{where} only says what the board shows; say why it matters or what follows, or leave it out")
             mech = MECHANICAL.findall(text)
             if mech:
                 errs.append(f"{where}: say why the move matters in plain words, or just who plays where; "
