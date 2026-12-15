@@ -594,6 +594,28 @@ export default function ShareGoBoard({
                                 ? `/shares/${share.parentShareSlug}`
                                 : null
                         }
+                        variationsContent={
+                            sharedVariations.length === 0 ? undefined : (
+                                <div className="flex flex-col gap-2">
+                                    <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("variationsIntro")}</p>
+                                    <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-neutral-700">
+                                        {sharedVariations.map((v) => (
+                                            <li key={v.slug} className="flex items-center justify-between gap-3 py-2 text-sm">
+                                                <span>
+                                                    {t("sharedVariationRow").replace("{move}", String(v.baseMoveCount + 1))}
+                                                </span>
+                                                <a
+                                                    href={`/shares/${v.slug}`}
+                                                    className="shrink-0 font-medium underline underline-offset-2"
+                                                >
+                                                    {t("sharedVariationOpen")}
+                                                </a>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )
+                        }
                         reviewContent={
                             share.sourceKind !== "game" ? undefined : (
                             <ShareReviewPanel

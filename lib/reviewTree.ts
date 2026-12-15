@@ -254,18 +254,19 @@ export function buildReviewTree({
         for (const v of sharedVariations) {
             let parent = mainIds[v.baseMoveCount];
             if (parent === undefined) continue;
-            v.moves.forEach((move, i) => {
+            v.moves.forEach((move) => {
                 const data = moveData(move);
                 const color = move.color;
+                // follow a move already in the tree (the game's, a review line's, another shared variation's)
                 const same = draft
                     .get(parent)
-                    ?.children.find((c) => c.data.GV?.[0] === "shared" && c.data[color]?.[0] === data[color][0]);
+                    ?.children.find((c) => c.data[color]?.[0] === data[color][0]);
                 if (same) {
                     parent = same.id;
                     return;
                 }
                 const node: NodeData = { ...data, GV: ["shared"] };
-                if (i === 0) node.N = ["A shared variation"];
+                if (draft.get(parent)?.data.GV?.[0] !== "shared") node.N = ["A shared variation"];
                 node.SL = [v.slug];
                 const id = draft.appendNode(parent, node, { disableMerging: true });
                 if (id !== null) parent = id;
@@ -391,7 +392,17 @@ function linesAt(rt: ReviewTree, anchor: number) {
     const parent = node.parentId === null ? null : rt.tree.get(node.parentId);
     const instead = (parent?.children ?? []).filter((c) => c.id !== anchor && !rt.tree.onMainLine(c.id));
     const after = node.children.filter((c) => !rt.tree.onMainLine(c.id));
-    return [anchor, ...instead.map((c) => c.id), ...after.map((c) => c.id)];
+    // each line, then the lines that branch off it, in order along it
+    const withBranches = (rootId: number): number[] => {
+        const out = [rootId];
+        let cur = rt.tree.get(rootId);
+        while (cur) {
+            for (const child of cur.children.slice(1)) out.push(...withBranches(child.id));
+            cur = cur.children[0] ? rt.tree.get(cur.children[0].id) : null;
+        }
+        return out;
+    };
+    return [anchor, ...[...instead, ...after].flatMap((c) => withBranches(c.id))];
 }
 
 /** The next line to look at near `id`, cycling back to the game: from a game move, the lines played instead of it
@@ -409,7 +420,10 @@ export function nextLine(rt: ReviewTree, id: number) {
     }
     const lines = linesAt(rt, anchor);
     if (lines.length < 2) return null;
-    return lines[(lines.indexOf(root) + 1) % lines.length];
+    // the line `id` is on: the nearest of them at or above it
+    let on = rt.tree.get(id);
+    while (on && on.id !== root && !lines.includes(on.id)) on = on.parentId === null ? null : rt.tree.get(on.parentId);
+    return lines[(lines.indexOf(on?.id ?? root) + 1) % lines.length];
 }
 
 export function hasVariations(rt: ReviewTree) {

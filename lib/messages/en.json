@@ -223,5 +223,8 @@
     "reviewCommentHide": "Hide the comment",
     "sharedVariationOpen": "Open this variation",
     "sharedVariationParent": "Go to the original game",
-    "nextVariation": "Next variation"
+    "nextVariation": "Next variation",
+    "variationsTitle": "Variations",
+    "sharedVariationRow": "From move {move}",
+    "variationsIntro": "Variations people shared from this game. They also show as grey lines in the tree."
 }

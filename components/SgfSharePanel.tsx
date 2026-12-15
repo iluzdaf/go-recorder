@@ -7,6 +7,7 @@ import {
     Copy,
     Download,
     FileText,
+    GitBranch,
     Link2,
 } from "lucide-react";
 import Image from "next/image";
@@ -22,7 +23,7 @@ import PositionViewSettingsDialog from "./PositionViewSettingsDialog";
 
 const KOMI_OPTIONS = [0, 0.5, 5.5, 6.5, 7.5] as const;
 
-type Tab = "sgf" | "share" | "review";
+type Tab = "sgf" | "share" | "review" | "variations";
 
 type SgfSharePanelProps = {
     alignToViewportTop?: boolean;
@@ -43,6 +44,8 @@ type SgfSharePanelProps = {
     }) => void;
     // Review tab, shown only when there is a review
     reviewContent?: ReactNode;
+    // Variations tab, shown only when someone shared a variation of this game
+    variationsContent?: ReactNode;
     /** On a shared variation: the page of the shared game it was made from. */
     parentGamePath?: string | null;
     // Share tab
@@ -71,6 +74,7 @@ export default function SgfSharePanel({
     whitePlayerName,
     onSaveSgfMetadata,
     reviewContent,
+    variationsContent,
     parentGamePath = null,
     canShareGame,
     isCreating,
@@ -190,10 +194,27 @@ export default function SgfSharePanel({
                         <span>{t("reviewTitle")}</span>
                     </button>
                 ) : null}
+                {variationsContent ? (
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === "variations"}
+                        disabled={isCreating}
+                        onClick={() => setActiveTab("variations")}
+                        className={tabClass("variations")}
+                    >
+                        <GitBranch size={15} />
+                        <span>{t("variationsTitle")}</span>
+                    </button>
+                ) : null}
             </div>
 
             {activeTab === "review" && reviewContent ? (
-                <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto p-4">{reviewContent}</div>
+                <div className="board-overlay-scroll max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain p-4">{reviewContent}</div>
+            ) : null}
+
+            {activeTab === "variations" && variationsContent ? (
+                <div className="board-overlay-scroll max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain p-4">{variationsContent}</div>
             ) : null}
 
             {activeTab === "sgf" && sgfReadOnly ? (

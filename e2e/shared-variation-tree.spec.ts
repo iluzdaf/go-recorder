@@ -50,7 +50,11 @@ test('a variation shared from a game shows as a branch of that game, linked back
     // step to move 7: the shared variation is played instead of it
     for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Previous move' }).click()
     await page.getByRole('button', { name: 'Next variation' }).click()
-    await expect(page.getByText('A shared variation')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Next variation' })).toBeEnabled()
+
+    await page.locator('button[aria-label="Details"]').click()
+    await page.getByRole('tab', { name: 'Variations' }).click()
+    await expect(page.getByText('From move 7')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open this variation' })).toHaveAttribute('href', `/shares/${childSlug}`)
 
     await page.getByRole('link', { name: 'Open this variation' }).click()

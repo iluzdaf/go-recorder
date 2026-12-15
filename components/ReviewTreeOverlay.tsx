@@ -116,15 +116,14 @@ export function CommentCard({
     /** Beside the board there is room for a longer comment. */
     tall?: boolean;
 }) {
-    if (!info.title && !info.comment && !info.sharedSlug) return null;
+    // a shared variation shows as a grey line in the tree; the Variations tab lists them with links
+    if (info.kind === "shared" || (!info.title && !info.comment)) return null;
     const accent =
         info.kind === "better"
             ? "border-l-sky-600 dark:border-l-sky-400"
             : info.kind === "after"
               ? "border-l-orange-500 dark:border-l-orange-400"
-              : info.kind === "shared"
-                ? "border-l-zinc-400 dark:border-l-zinc-500"
-                : "border-l-zinc-950 dark:border-l-white";
+              : "border-l-zinc-950 dark:border-l-white";
 
     return (
         <section
@@ -138,14 +137,6 @@ export function CommentCard({
                         <p className={`mt-0.5 ${tall ? "max-h-[55dvh]" : "max-h-[22dvh]"} board-overlay-scroll overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300`}>
                             {info.comment}
                         </p>
-                    ) : null}
-                    {info.sharedSlug ? (
-                        <a
-                            href={`/shares/${info.sharedSlug}`}
-                            className="mt-0.5 inline-block text-sm font-medium underline underline-offset-2"
-                        >
-                            {t("sharedVariationOpen")}
-                        </a>
                     ) : null}
                 </div>
                 {info.comment ? (
@@ -184,7 +175,7 @@ export default function ReviewTreeOverlay({
 }) {
     const rootRef = useRef<HTMLDivElement>(null);
     const [sideWidth, setSideWidth] = useState<number | null>(null);
-    const hasCard = Boolean(info.title || info.comment || info.sharedSlug);
+    const hasCard = info.kind !== "shared" && Boolean(info.title || info.comment);
     const shown = showTree || hasCard;
 
     // beside the board when the area is wide enough for a square board and the cards; the board's own size depends

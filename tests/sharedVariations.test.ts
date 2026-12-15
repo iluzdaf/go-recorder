@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Move } from "../components/types";
-import { buildReviewTree, movesTo, nodeInfo } from "../lib/reviewTree";
+import { buildReviewTree, movesTo, nextLine, nodeInfo } from "../lib/reviewTree";
 import { sharedVariationsOf } from "../lib/sharedVariations";
 import type { ShareRow } from "../lib/shareView";
 
@@ -74,5 +74,21 @@ describe("shared variations in the tree", () => {
         expect(nodeInfo(rt.tree, second)).toMatchObject({ kind: "shared", number: 2, title: "A shared variation" });
         expect(movesTo(rt.tree, second, 9)).toEqual({ moves: [...game.slice(0, 2), mine, reply], variationMoves: 2 });
         expect(rt.stops).toEqual([rt.mainIds[0], rt.mainIds[3]]);
+    });
+
+    it("follow moves already in the tree, and the variation button reaches a line that branches off another", () => {
+        const other: Move = { type: "play", color: "W", x: 1, y: 1 };
+        const variations = sharedVariationsOf(parent, [
+            row("v1", [...game.slice(0, 2), mine, reply]),
+            row("v3", [...game.slice(0, 2), mine, other]),
+        ]);
+        const rt = buildReviewTree({ boardSize: 9, moves: game, review: null, side: "B", sharedVariations: variations });
+        const first = rt.tree.get(rt.mainIds[2])!.children[1];
+        expect(first.children).toHaveLength(2);
+        const [v1Reply, v3Reply] = first.children.map((c) => c.id);
+        expect(nodeInfo(rt.tree, v3Reply)).toMatchObject({ kind: "shared", title: "A shared variation", sharedSlug: "v3" });
+        expect(nextLine(rt, rt.mainIds[3])).toBe(first.id);
+        expect(nextLine(rt, v1Reply)).toBe(v3Reply);
+        expect(nextLine(rt, v3Reply)).toBe(rt.mainIds[3]);
     });
 });
