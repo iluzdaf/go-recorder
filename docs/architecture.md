@@ -52,7 +52,7 @@
 - `/api/shares/[slug]/review`
   - A shared game's review as far as it has got: status and parts, never the SGF, cost or error text; 404 when there is none.
 - `/api/shares/[slug]/variations`
-  - The variations shared from this game (`parent_share_slug`), each with its slug, the move it branches after and its own moves; ones that no longer start from the game's moves are left out (`lib/sharedVariations.ts`).
+  - The variations shared from this game (`parent_share_slug`), each with its slug, the move it branches after and its own moves; each branches where its moves first leave the game's, at or before the move it was made from, since one made inside a review line records a later move; ones with another board or setup are left out (`lib/sharedVariations.ts`).
 - `/changelog`
   - Displays release notes.
 - `/privacy`

@@ -92,6 +92,12 @@ html.board-coords-hidden .share-static-board-without-coords {
     user-select: none;
 }
 
+/* The tree strip and comment floating over the board scroll by swiping. */
+:is(.goban-theme-dark, .goban-theme-light, .goban-theme-wood-dark, .goban-theme-wood-light)
+    :is(.board-overlay-scroll, .board-overlay-scroll *) {
+    touch-action: pan-x pan-y;
+}
+
 .goban-theme-dark .shudan-goban,
 .goban-theme-light .shudan-goban,
 .goban-theme-wood-dark .shudan-goban,

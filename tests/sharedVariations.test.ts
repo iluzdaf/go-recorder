@@ -39,12 +39,19 @@ describe("sharedVariationsOf", () => {
         ]);
     });
 
-    it("leaves out variations that no longer start from this game", () => {
+    it("branches where the moves first differ, even when the variation says a later move", () => {
+        const other: Move = { type: "play", color: "W", x: 0, y: 0 };
+        // made inside a review line after move 1: its move 2 is the line's, not the game's
+        expect(sharedVariationsOf(parent, [row("in-a-line", [game[0], other, mine])])).toEqual([
+            { slug: "in-a-line", baseMoveCount: 1, moves: [other, mine], createdAt: "2026-12-15T00:00:00.000Z" },
+        ]);
+    });
+
+    it("leaves out variations that don't start from this game", () => {
         const other: Move = { type: "play", color: "W", x: 0, y: 0 };
         expect(
             sharedVariationsOf(parent, [
-                row("moved", [game[0], other, mine]),
-                row("too-far", [...game, mine], { base_move_count: 5 }),
+
                 row("nothing-new", game.slice(0, 2)),
                 row("other-size", [...game.slice(0, 2), mine], { board_size: 13 }),
             ])

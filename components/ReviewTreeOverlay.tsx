@@ -63,7 +63,7 @@ export function TreeStrip({
             ref={scrollRef}
             role="group"
             aria-label={t("reviewTreeLabel")}
-            className={`pointer-events-auto ${tall ? "max-h-48" : "max-h-[6.2rem]"} overflow-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95`}
+            className={`pointer-events-auto ${tall ? "max-h-48" : "max-h-[6.2rem]"} board-overlay-scroll overflow-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95`}
         >
             <svg width={width} height={height} className="block" style={{ minWidth: width }}>
                 {layout.nodes.map((n) =>
@@ -148,7 +148,7 @@ export function CommentCard({
                 <div className="min-w-0 flex-1">
                     {info.title ? <h2 className="text-sm font-semibold leading-snug">{info.title}</h2> : null}
                     {info.comment && !collapsed ? (
-                        <p className={`mt-0.5 ${tall ? "max-h-[55dvh]" : "max-h-[22dvh]"} overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300`}>
+                        <p className={`mt-0.5 ${tall ? "max-h-[55dvh]" : "max-h-[22dvh]"} board-overlay-scroll overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300`}>
                             {info.comment}
                         </p>
                     ) : null}

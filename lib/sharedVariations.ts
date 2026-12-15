@@ -16,23 +16,26 @@ function sameMove(a: Move | undefined, b: Move | undefined) {
     return a.type === "pass" || (b.type === "play" && a.x === b.x && a.y === b.y);
 }
 
-/** The variations that still start from this game's position: same board, same setup and the same moves up to where
- * they branch. Anything else (an edited parent, a broken record) is left out. */
+/** The variations that start from this game's position: same board and setup. Each branches where its moves first
+ * differ from the game's, at or before the move it says it was made from (a variation started inside another line,
+ * such as a review's, says too late a move). */
 export function sharedVariationsOf(parent: ShareRow, rows: ShareRow[]): SharedVariation[] {
     const gameMoves = parent.game_state.moves;
     const setup = JSON.stringify(parent.game_state.setupStones);
 
     return rows.flatMap((row) => {
-        const base = row.base_move_count;
         const moves = row.game_state?.moves ?? [];
         if (
-            typeof base !== "number" ||
+            typeof row.base_move_count !== "number" ||
             row.board_size !== parent.board_size ||
-            JSON.stringify(row.game_state.setupStones) !== setup ||
-            base > gameMoves.length ||
-            moves.length <= base ||
-            !moves.slice(0, base).every((move, i) => sameMove(move, gameMoves[i]))
+            JSON.stringify(row.game_state.setupStones) !== setup
         ) {
+            return [];
+        }
+        let base = 0;
+        const limit = Math.min(row.base_move_count, gameMoves.length, moves.length);
+        while (base < limit && sameMove(moves[base], gameMoves[base])) base += 1;
+        if (moves.length <= base) {
             return [];
         }
         return [{ slug: row.slug, baseMoveCount: base, moves: moves.slice(base), createdAt: row.created_at }];
