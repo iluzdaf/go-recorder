@@ -695,7 +695,8 @@ export default function ShareGoBoard({
                         reviewTree={reviewTree}
                         currentId={currentNodeId}
                         info={currentInfo}
-                        showTree={hasVariations(reviewTree)}
+                        // shown as soon as the game is there, so it doesn't pop in when the review and variations load
+                        showTree={share.gameState.moves.length > 0}
                         collapsed={commentCollapsed}
                         onToggleComment={() => setCommentCollapsed((c) => !c)}
                         onReserveBottom={setReservedBottom}

@@ -62,7 +62,7 @@ export function TreeStrip({
             ref={scrollRef}
             role="group"
             aria-label={t("reviewTreeLabel")}
-            className={`${tall ? "max-h-48" : "max-h-[3.6rem]"} overflow-hidden rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95`}
+            className={`${tall ? "max-h-48" : "h-[3.6rem]"} overflow-hidden rounded-lg border border-zinc-200 bg-white/95 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95`}
         >
             <svg width={width} height={height} className="block" style={{ minWidth: width }}>
                 {layout.nodes.map((n) =>
@@ -109,15 +109,24 @@ export function CommentCard({
     collapsed,
     onToggle,
     tall = false,
+    fixed = false,
 }: {
     info: TreeNodeInfo;
     collapsed: boolean;
     onToggle: () => void;
     /** Beside the board there is room for a longer comment. */
     tall?: boolean;
+    /** Below the board: always shown at one height (the move number when there is nothing to say), so the board
+     * doesn't move as you step or as the review loads. */
+    fixed?: boolean;
 }) {
     // a shared variation shows as a grey line in the tree; the Variations tab lists them with links
-    if (info.kind === "shared" || (!info.title && !info.comment)) return null;
+    if (!fixed && (info.kind === "shared" || (!info.title && !info.comment))) return null;
+    const title =
+        info.kind === "shared" && !fixed
+            ? null
+            : info.title ?? (fixed ? (info.number > 0 ? t("moveNumber").replace("{move}", String(info.number)) : t("reviewTreeStart")) : null);
+    const canToggle = fixed || Boolean(info.comment);
     const accent =
         info.kind === "better"
             ? "border-l-sky-600 dark:border-l-sky-400"
@@ -128,18 +137,18 @@ export function CommentCard({
     return (
         <section
             aria-label={t("reviewCommentLabel")}
-            className={`pointer-events-auto rounded-lg border border-l-4 border-zinc-200 bg-white/95 px-3 py-2 text-zinc-950 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-white ${accent}`}
+            className={`pointer-events-auto ${fixed && !collapsed ? "h-[6.75rem]" : ""} rounded-lg border border-l-4 border-zinc-200 bg-white/95 px-3 py-2 text-zinc-950 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-white ${accent}`}
         >
-            <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                    {info.title ? <h2 className="text-sm font-semibold leading-snug">{info.title}</h2> : null}
+            <div className={`flex items-start gap-2 ${fixed && !collapsed ? "h-full" : ""}`}>
+                <div className={`min-w-0 flex-1 ${fixed && !collapsed ? "flex h-full flex-col" : ""}`}>
+                    {title ? <h2 className="text-sm font-semibold leading-snug">{title}</h2> : null}
                     {info.comment && !collapsed ? (
-                        <p className={`mt-0.5 ${tall ? "max-h-[55dvh]" : "max-h-[22dvh]"} board-overlay-scroll overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300`}>
+                        <p className={`mt-0.5 ${fixed ? "min-h-0 flex-1" : tall ? "max-h-[55dvh]" : "max-h-[22dvh]"} board-overlay-scroll overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300`}>
                             {info.comment}
                         </p>
                     ) : null}
                 </div>
-                {info.comment ? (
+                {canToggle ? (
                     <button
                         type="button"
                         onClick={onToggle}
@@ -177,6 +186,8 @@ export default function ReviewTreeOverlay({
     const [sideWidth, setSideWidth] = useState<number | null>(null);
     const hasCard = info.kind !== "shared" && Boolean(info.title || info.comment);
     const shown = showTree || hasCard;
+    // below the board the card is always there, so the layout stays put
+    const fixedCard = showTree && sideWidth === null;
 
     // beside the board when the area is wide enough for a square board and the cards; the board's own size depends
     // on the room kept below it, so it is not measured here
@@ -216,7 +227,9 @@ export default function ReviewTreeOverlay({
                     : `pointer-events-none absolute left-1/2 z-10 flex w-[min(calc(100%-1rem),36rem)] -translate-x-1/2 flex-col gap-1.5`
             }
         >
-            {hasCard ? <CommentCard info={info} collapsed={collapsed} onToggle={onToggleComment} tall={sideWidth !== null} /> : null}
+            {hasCard || fixedCard ? (
+                <CommentCard info={info} collapsed={collapsed} onToggle={onToggleComment} tall={sideWidth !== null} fixed={fixedCard} />
+            ) : null}
             {showTree ? (
                 <TreeStrip reviewTree={reviewTree} currentId={currentId} stops={reviewTree.stops} tall={sideWidth !== null} />
             ) : null}
