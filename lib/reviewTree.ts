@@ -174,6 +174,66 @@ function readMoments(review: PublicReview, side: ReviewSide): ReviewMoment[] {
     return [...out.values()].sort((a, b) => a.moveNumber - b.moveNumber);
 }
 
+export type ReviewLine = {
+    side: ReviewSide;
+    /** The key moment's move number in the game. */
+    moveNumber: number;
+    /** better: played instead of the moment's move; after: what the move played allows, played after it. */
+    kind: "better" | "after";
+    title: string;
+    /** The line's own moves. */
+    moves: Move[];
+    /** Each line move's comment, "" for none. */
+    comments: string[];
+    /** The moment's sentences about the move played, kept on the game move. */
+    playedComment: string;
+};
+
+/** The review's lines for one player: at each key moment, the better line and what the move played allows. */
+export function reviewLinesOf({
+    boardSize,
+    moves,
+    review,
+    side,
+}: {
+    boardSize: number;
+    moves: Move[];
+    review: PublicReview;
+    side: ReviewSide;
+}): ReviewLine[] {
+    const firstColor: Stone = moves[0]?.color ?? "B";
+    const toMoves = (points: string[], first: Stone) =>
+        points.map((point, i): Move => {
+            const color = i % 2 === 0 ? first : other(first);
+            const vertex = gtpToVertex(point, boardSize);
+            return vertex ? { type: "play", x: vertex.x, y: vertex.y, color } : { type: "pass", color };
+        });
+
+    return readMoments(review, side).flatMap((m): ReviewLine[] => {
+        if (m.moveNumber < 1 || m.moveNumber > moves.length) return [];
+        const placed = placeNote(m.note ?? "", m.better, m.after, m.played);
+        const mover = colorAfter(moves, m.moveNumber - 1, firstColor);
+        const base = { side, moveNumber: m.moveNumber, playedComment: placed.played };
+        return [
+            {
+                ...base,
+                kind: "better",
+                // both lines belong to the moment, so they carry its title; their colour tells them apart
+                title: m.title ?? "The better move",
+                moves: toMoves(m.better, mover),
+                comments: placed.better,
+            },
+            {
+                ...base,
+                kind: "after",
+                title: m.title ?? (m.played ? `What ${m.played} allows` : "What the move played allows"),
+                moves: toMoves(m.after, other(mover)),
+                comments: placed.after,
+            },
+        ];
+    });
+}
+
 function other(color: Stone): Stone {
     return color === "B" ? "W" : "B";
 }
@@ -189,12 +249,16 @@ export function buildReviewTree({
     review,
     side,
     sharedVariations = [],
+    ownLine,
 }: {
     boardSize: number;
     moves: Move[];
     review: PublicReview | null;
     side: ReviewSide;
     sharedVariations?: SharedVariation[];
+    /** On a review line's own page: where the line leaves the game, and its kind, title and comments, shown on its
+     * moves as on the game's page. */
+    ownLine?: { from: number; kind: "better" | "after"; title: string | null; comments: string[] };
 }): ReviewTree {
     const mainIds: number[] = [];
     const momentIds: number[] = [];
@@ -248,6 +312,17 @@ export function buildReviewTree({
             addLine(beforeId, m.better, placed.better, mover, "better", m.title ?? "The better move");
             addLine(playedId, m.after, placed.after, other(mover), "after",
                 m.title ?? (m.played ? `What ${m.played} allows` : "What the move played allows"));
+        }
+
+        if (ownLine) {
+            for (let i = ownLine.from + 1; i < mainIds.length; i++) {
+                const node = draft.get(mainIds[i]);
+                if (!node) continue;
+                node.data.GV = [ownLine.kind];
+                if (i === ownLine.from + 1 && ownLine.title) node.data.N = [ownLine.title];
+                const comment = ownLine.comments[i - ownLine.from - 1];
+                if (comment) node.data.C = [comment];
+            }
         }
 
         // variations people shared from this game, as grey branches; ones that start alike share their first moves

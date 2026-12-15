@@ -84,7 +84,7 @@ export async function findShareRow(slug: string): Promise<ShareRow | null> {
 
 // Shared variations made from a shared game (draft_kind "variation" with this parent), oldest first. One equality
 // filter, so Firestore's automatic single-field index serves it; sorting is done here.
-export async function listVariationShareRows(parentSlug: string, limit = 50): Promise<ShareRow[]> {
+export async function listVariationShareRows(parentSlug: string, limit = 200): Promise<ShareRow[]> {
     if (!SLUG_PATTERN.test(parentSlug)) {
         return [];
     }
@@ -99,4 +99,17 @@ export async function listVariationShareRows(parentSlug: string, limit = 50): Pr
         .map((doc) => shareDocumentToRow(doc.data() as ShareDocument))
         .filter((row) => row.draft_kind === "variation" && typeof row.base_move_count === "number")
         .sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+// Marks the review lines of this game from runs other than `run` as replaced, so the tree and the Variations tab
+// show only the latest run's. Their pages and links keep working.
+export async function markReviewLinesReplaced(parentSlug: string, run: string) {
+    const snapshot = await getFirestore()
+        .collection(SHARES_COLLECTION)
+        .where("parent_share_slug", "==", parentSlug)
+        .get();
+    const stale = snapshot.docs.filter(
+        (doc) => doc.get("made_by") === "review" && doc.get("review_run") !== run && doc.get("replaced") !== true
+    );
+    await Promise.all(stale.map((doc) => doc.ref.update({ replaced: true })));
 }

@@ -221,10 +221,14 @@
     "reviewCommentLabel": "Comment",
     "reviewCommentShow": "Show the comment",
     "reviewCommentHide": "Hide the comment",
-    "sharedVariationOpen": "Open this variation",
+    "sharedVariationOpen": "Open",
     "sharedVariationParent": "Go to the original game",
     "nextVariation": "Next variation",
     "variationsTitle": "Variations",
     "sharedVariationRow": "From move {move}",
-    "variationsIntro": "Variations people shared from this game. They also show as grey lines in the tree."
+    "variationsFromReview": "From the review",
+    "variationsFromPeople": "Shared by people",
+    "reviewLineBetter": "Move {move} · the better line",
+    "reviewLineAfter": "Move {move} · what the move allows",
+    "reviewLineUntitled": "Key moment"
 }

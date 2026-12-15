@@ -44,6 +44,8 @@ type StoredReview = {
     cost_usd?: number | null;
     error?: string | null;
     parts?: Partial<Record<ReviewSide, Partial<Record<string, string>>>>;
+    /** The run (finished_at) whose lines have been saved as shared variations of the game. */
+    lines_run?: string | null;
 };
 
 const DECISION_FIELDS = [
@@ -163,4 +165,16 @@ export async function setReviewsPaused(paused: boolean) {
         .collection(REVIEW_SETTINGS.collection)
         .doc(REVIEW_SETTINGS.doc)
         .set({ paused, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+}
+
+// Which run's lines are saved as shared variations of the game (see lib/reviewLineShares.ts).
+export async function getReviewLinesRun(slug: string): Promise<string | null> {
+    if (!SLUG_PATTERN.test(slug)) return null;
+    const snapshot = await getFirestore().collection(REVIEWS_COLLECTION).doc(slug).get();
+    const value = snapshot.exists ? snapshot.get("lines_run") : null;
+    return typeof value === "string" ? value : null;
+}
+
+export async function setReviewLinesRun(slug: string, run: string) {
+    await getFirestore().collection(REVIEWS_COLLECTION).doc(slug).update({ lines_run: run });
 }

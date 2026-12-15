@@ -8,12 +8,15 @@
   - `game_state_json` and `final_position_json` hold JSON text: Firestore can't store an array inside an array, and a final position is `number[][]`.
   - `created_at` is a Firestore timestamp; it reads back as an ISO string.
 - Game shares also store `source_record_id` (the local game's random id, kept out of the share API's response) and `move_count`.
+- Shared variations store `parent_share_slug` and `base_move_count`; a game's variations are read with one equality query on `parent_share_slug` (single-field index).
+- The review's lines are shared variations too (`lib/reviewLineShares.ts`), with `made_by: "review"`, `review_run` (the review's `finished_at`), `review_side`, `review_move`, `line_kind` (`better` or `after`), `title`, `comments` (one per line move, `""` for none) and `replaced` (set when a later run's lines are saved). Their slug is a hash of the game, run, player, moment and line.
 - Reviews live in `reviews`, one document per share slug (`lib/reviewStore.ts`, `services/review/app/job.py`):
   - `status`: `approved` (waiting for the job), `running`, `done` or `failed`.
   - `sgf` (the game, saved at approval), `source_record_id`, `decided_at`, `started_at`, `finished_at`, `run_seconds`, `cost_usd` (run time × the job's hourly price), `error`.
   - `parts.<B|W>.<overview|moments|groups|sente|summary>`: each review part as JSON text, written as the job goes.
+  - `lines_run`: the run whose lines are saved as shared variations of the game.
 - `review_settings/main` holds the pause switch (`paused`).
-- Shares are immutable: `insertShare` uses `create`, which fails rather than overwrite an existing slug.
+- Shares are immutable: `insertShare` uses `create`, which fails rather than overwrite an existing slug. The one change made later is `replaced` on a review line.
 - Only the server talks to Firestore (`app/api/shares`, the share page, its preview image). The browser never does, so no security rules open the database to clients.
 
 ## Client and credentials

@@ -26,6 +26,7 @@ export function sharedVariationsOf(parent: ShareRow, rows: ShareRow[]): SharedVa
     return rows.flatMap((row) => {
         const moves = row.game_state?.moves ?? [];
         if (
+            row.made_by === "review" ||
             typeof row.base_move_count !== "number" ||
             row.board_size !== parent.board_size ||
             JSON.stringify(row.game_state.setupStones) !== setup
@@ -40,4 +41,27 @@ export function sharedVariationsOf(parent: ShareRow, rows: ShareRow[]): SharedVa
         }
         return [{ slug: row.slug, baseMoveCount: base, moves: moves.slice(base), createdAt: row.created_at }];
     });
+}
+
+export type ReviewLineLink = {
+    slug: string;
+    side: "B" | "W";
+    moveNumber: number;
+    kind: "better" | "after";
+    title: string | null;
+};
+
+/** The latest review run's lines saved as variations of this game, by player and move. */
+export function reviewLineLinksOf(rows: ShareRow[]): ReviewLineLink[] {
+    return rows
+        .flatMap((row): ReviewLineLink[] =>
+            row.made_by === "review" &&
+            row.replaced !== true &&
+            (row.review_side === "B" || row.review_side === "W") &&
+            typeof row.review_move === "number" &&
+            (row.line_kind === "better" || row.line_kind === "after")
+                ? [{ slug: row.slug, side: row.review_side, moveNumber: row.review_move, kind: row.line_kind, title: row.title ?? null }]
+                : []
+        )
+        .sort((a, b) => a.side.localeCompare(b.side) || a.moveNumber - b.moveNumber || (a.kind === "better" ? -1 : 1));
 }

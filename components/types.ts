@@ -130,6 +130,11 @@ export type ShareRecord = {
     parentShareSlug?: string | null;
     baseMoveCount?: number | null;
     positionView?: PositionView | null;
+    /** On a variation the review made: its kind, the moment's title, and a comment per own move ("" for none). */
+    madeBy?: "review" | null;
+    lineKind?: "better" | "after" | null;
+    title?: string | null;
+    comments?: string[] | null;
     createdAt: string;
 };
 

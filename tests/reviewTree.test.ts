@@ -15,6 +15,7 @@ import {
     placeNote,
     previousNode,
     previousStop,
+    reviewLinesOf,
 } from "../lib/reviewTree";
 
 // Six moves on a 9x9 board: B, W, B, W, B, W.
@@ -212,5 +213,40 @@ describe("labels", () => {
             id = draft.appendNode(draft.root.id, { B: ["dd"], LB: ["cc:1", "dc:A", "zz"] })!;
         });
         expect(nodeInfo(tree, id).labels).toEqual([{ x: 2, y: 2, label: "1" }, { x: 3, y: 2, label: "A" }]);
+    });
+});
+
+describe("reviewLinesOf", () => {
+    it("gives each key moment's better line and what the move allows, as moves with their comments", () => {
+        const lines = reviewLinesOf({ boardSize: 9, moves, review, side: "B" });
+        expect(lines.map((l) => [l.moveNumber, l.kind, l.moves.length])).toEqual([
+            [3, "better", 2],
+            [3, "after", 3],
+            [5, "better", 1],
+            [5, "after", 0],
+        ]);
+        const better = lines[0];
+        expect(better.title).toBe("The costliest opening move");
+        expect(better.moves[0]).toEqual({ type: "play", color: "B", x: 4, y: 4 });
+        expect(better.moves[1]).toEqual({ type: "play", color: "W", x: 3, y: 5 });
+        expect(better.comments[1]).toBe("The better move is 1 at E5, and 2 at D4 can't cut.");
+        expect(lines[1].moves[0].color).toBe("W");
+        expect(better.playedComment).toBe("Your move at C3 was too small.");
+    });
+});
+
+describe("a review line's own page", () => {
+    it("shows the line's title and comments on its moves, coloured by its kind", () => {
+        const lineMoves: Move[] = [...moves.slice(0, 2), { type: "play", color: "B", x: 4, y: 4 }, { type: "play", color: "W", x: 3, y: 5 }];
+        const rt = buildReviewTree({
+            boardSize: 9,
+            moves: lineMoves,
+            review: null,
+            side: "B",
+            ownLine: { from: 2, kind: "better", title: "Centre first", comments: ["", "D4 can't cut."] },
+        });
+        expect(nodeInfo(rt.tree, rt.mainIds[2]).kind).toBe("main");
+        expect(nodeInfo(rt.tree, rt.mainIds[3])).toMatchObject({ kind: "better", number: 1, title: "Centre first", comment: null });
+        expect(nodeInfo(rt.tree, rt.mainIds[4])).toMatchObject({ kind: "better", number: 2, title: "Centre first", comment: "D4 can't cut." });
     });
 });
