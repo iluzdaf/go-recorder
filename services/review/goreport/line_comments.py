@@ -22,20 +22,47 @@ from .coach import check_numbers, coords_in, stones_on_boards
 from .coach_writer import ENGINE_TALK, level_words, stray_numbers
 
 def schema_for(n_better: int, n_after: int) -> dict[str, Any]:
-    """The answer's shape, with exactly one entry per move of each line ("" for no comment)."""
+    """The answer's shape: for each line, only the moves that get a comment, by their number in the line."""
     def line(n, what):
-        return {"type": "array", "items": {"type": "string"}, "minItems": n, "maxItems": n,
-                "description": f"Exactly {n} entries, one for each move of {what}, in order; \"\" for no comment"}
+        return {"type": "array", "maxItems": MAX_PER_LINE,
+                "description": f"Only the moves of {what} that need a comment (move numbers 1 to {n}); often none",
+                "items": {"type": "object", "properties": {"n": {"type": "integer", "minimum": 1, "maximum": n},
+                                                           "comment": {"type": "string"}},
+                          "required": ["n", "comment"]}}
     return {"type": "object", "properties": {"better": line(n_better, "better_line"), "after": line(n_after, "after_line")},
             "required": ["better", "after"]}
+
+
+def per_move(answer: dict[str, Any], lf: dict[str, Any]) -> dict[str, Any]:
+    """The model's sparse answer as one entry per move of each line, "" where there is no comment. Anything that
+    doesn't fit (a bad move number, two comments on one move) is kept as an error for validate to report."""
+    out: dict[str, Any] = {"errors": []}
+    for key, line in (("better", "better_line"), ("after", "after_line")):
+        n = len(lf[line])
+        entries = [""] * n
+        items = answer.get(key)
+        if not isinstance(items, list):
+            out["errors"].append(f"{key} must be a list of {{n, comment}}")
+            items = []
+        for item in items:
+            num, text = (item.get("n"), item.get("comment")) if isinstance(item, dict) else (None, None)
+            if not isinstance(num, int) or not 1 <= num <= n or not isinstance(text, str):
+                out["errors"].append(f"{key}: {item!r} needs n from 1 to {n} and a comment")
+            elif entries[num - 1]:
+                out["errors"].append(f"{key}: two comments for move {num}; keep one")
+            else:
+                entries[num - 1] = text.strip()
+        out[key] = entries
+    return out
+
 
 RULES = """You are a patient Go teacher writing for {level} player (call them "you"). The player made a costly move,
 and a teacher's note already explains it (below). The board now shows two lines, one move at a time:
 - better_line: what the player should have played instead, then the best replies. Move 1 is the better move.
 - after_line: what the player's move allows: the opponent's best answer, then the best play after it.
 
-Most moves need no comment: the stones and their numbers speak for themselves. Give "" for a move unless the reader
-needs it explained to follow what is happening: at most three moves per line, often fewer:
+Most moves need no comment: the stones and their numbers speak for themselves. Comment on a move only if the reader
+needs it explained to follow what is happening: at most three moves per line, often fewer, sometimes none:
 - a move whose "does" holds something that matters: an atari, a capture, a cut, a connection that saves stones,
   protecting a cutting point;
 - the move where the line's point becomes clear, tied to the note (for example the capture that shows why the
@@ -54,7 +81,8 @@ Writing rules:
 - NO numbers or statistics: no point counts, percentages or win chances. The only digits allowed are coordinates.
 - Name only points on the board: the moves of the two lines, the move played, and stones already on the board.
 - Never mention KataGo, the engine or an AI, and don't hedge with "expects" or "prefers".
-- Return exactly one entry per move of each line, "" where there is no comment.
+- List only the moves you comment on, each as {"n": its number in the line, "comment": ...}. Each comment starts
+  with that move's own point, e.g. {"n": 2, "comment": "P2 puts the chain at Q2 in atari."}.
 """
 
 _VOICE = Path(__file__).parent / "prompts" / "voice.md"
@@ -130,17 +158,18 @@ def validate(answer: dict[str, Any], lf: dict[str, Any], f: dict[str, Any], note
     for key in ("better", "after"):
         written = sum(1 for c in answer[key] if c.strip())
         if written > MAX_PER_LINE:
-            errs.append(f"{key} has {written} comments; keep only the {MAX_PER_LINE} moves that most need explaining "
-                        "and give \"\" for the rest")
+            errs.append(f"{key} has {written} comments; keep only the {MAX_PER_LINE} moves that most need explaining")
     for key, line in (("better", "better_line"), ("after", "after_line")):
         for i, text in enumerate(answer[key], 1):
             text = text.strip()
             if not text:
                 continue
-            where = f"{key} comment {i}"
+            where = f"{key} move {i}"
             move = lf[line][i - 1]
             if not (move["does"] or move["captures"]) and i != len(lf[line]) and not (key == "better" and i == 1):
-                errs.append(f"{where}: {move['point']} does nothing that needs explaining; give \"\"")
+                errs.append(f"{where}: {move['point']} does nothing that needs explaining; leave it out")
+            if move["point"] not in coords_in(text, f["size"]):
+                errs.append(f"{where} must be about move {i}, {move['point']}, and name it")
             words = len(text.split())
             if not MIN_WORDS <= words <= MAX_WORDS:
                 errs.append(f"{where} is {words} words; keep it 3 to 30")
@@ -192,8 +221,8 @@ def write_comments(items: list[tuple[dict[str, Any], dict[str, Any]]], path: Pat
             runner = make_runner(schema_for(len(lf["better_line"]), len(lf["after_line"])))
             feedback, got = None, None
             for _ in range(tries):
-                cand = runner(prompt_for(lf, feedback))
-                errs = validate(cand, lf, f, note)
+                cand = per_move(runner(prompt_for(lf, feedback)), lf)
+                errs = cand.pop("errors") + validate(cand, lf, f, note)
                 if not errs:
                     got = cand
                     break

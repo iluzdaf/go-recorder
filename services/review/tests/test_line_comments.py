@@ -62,12 +62,12 @@ def test_written_once_then_cached_and_rewritten_when_the_note_changes(tmp_path):
     calls = []
 
     def make_runner(schema):
-        assert schema["properties"]["better"]["minItems"] == 3
+        assert schema["properties"]["better"]["items"]["properties"]["n"]["maximum"] == 3
         def run(prompt):
             calls.append(prompt)
             if len(calls) == 1:   # the first answer fails a check; the retry is told why
-                return {"better": ["D5 is worth 3 points.", "", ""], "after": ["", ""]}
-            return {"better": ["D5 joins your stones. ", "", ""], "after": ["", ""]}
+                return {"better": [{"n": 1, "comment": "D5 is worth 3 points."}], "after": []}
+            return {"better": [{"n": 1, "comment": "D5 joins your stones. "}], "after": []}
         return run
 
     got = lc.write_comments([(_fact(), _note())], path, make_runner, "test")
@@ -84,3 +84,16 @@ def test_attach_skips_moments_without_a_note(tmp_path):
     moments = [{"move_number": 30, "note": None}]
     lc.attach(moments, {30: _fact()}, {30: _note()}, tmp_path, {"game_id": "g-b"}, {}, write=False)
     assert "better_comments" not in moments[0]
+
+
+def test_sparse_answers_become_one_entry_per_move_and_must_name_their_move():
+    f, note = _fact(), _note()
+    lf = lc.line_facts(f, note)
+    got = lc.per_move({"better": [{"n": 3, "comment": " C5 puts White C4 in atari."}], "after": []}, lf)
+    assert got == {"errors": [], "better": ["", "", "C5 puts White C4 in atari."], "after": ["", ""]}
+    bad = lc.per_move({"better": [{"n": 4, "comment": "x"}, {"n": 1, "comment": "a"}, {"n": 1, "comment": "b"}],
+                       "after": "none"}, lf)
+    assert len(bad["errors"]) == 3
+    # a comment in the wrong slot: it talks about C5 but sits on move 1, D5
+    misplaced = {"better": ["C5 puts White C4 in atari.", "", ""], "after": ["", ""]}
+    assert any("must be about move 1, D5" in e for e in lc.validate(misplaced, lf, f, note))
