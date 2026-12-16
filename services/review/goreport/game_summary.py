@@ -22,8 +22,7 @@ SCHEMA = {"type": "object", "properties": {"summary": {"type": "string",
 
 RULES = """Write a short summary of one Go game for the player who played it, {level} player (call them
 "you"). It sits under a chart of their win chance through the game. Tell it like a good game-review video: the
-players' styles and plans, what each side built, where the game swung and why, how it ended, and the one thing to
-take away.
+players' styles and plans, what each side built, where the game swung and why, and how it ended.
 
 Rules:
 - 3 to 5 sentences, 50 to 110 words, warm and plain, like a teacher summing up after a review.
@@ -38,8 +37,8 @@ Rules:
 - If the game was already decided early, say so, and keep the later mistakes in proportion. Don't call an early
   opening move decisive unless decisive_moment names it. When decisive_moment has a move, name it as the turning
   point in one sentence ("the turning point was move 142, when ..."); a board of it is shown under the summary.
-- End with how the game was decided or how it ended. Don't name a habit or a lesson: the habits to work on are
-  listed right under the summary.
+- End with how the game was decided or how it ended. Don't add a takeaway, advice, a habit or a lesson: the habits
+  to work on are listed right under the summary.
 """
 
 
