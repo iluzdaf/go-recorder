@@ -54,7 +54,16 @@
   - Group safety stops playing out a spot once its answer is clear (`safety.decided`), and runs both sides at once.
   - Playout moves use a second engine with the human model as its main model: one network evaluation per move.
 - Written notes and the summary come from a local model through Ollama (`goreport/llm.py`, default `qwen3:14b`).
-  - Each note is checked against the engine's facts; a note that fails is left out.
+  - Each note is checked against the engine's facts, and a failed check goes back to the model for another try.
+    - Every point it names must be drawn, and every "N at X" must be the Nth move of a drawn line (`goreport/coach.py`).
+    - What it says about the board must be true (`goreport/claims.py`): whose stones, which move puts stones in atari,
+      captures, cuts, connects or starts a ladder (from each move's checked purposes), where on the board, and which
+      board a move is on.
+    - The lesson and the closing habit must be about something a move in this position does.
+    - When the opponent's last move was a big mistake (5+ points), the note has to say so first.
+  - A moment whose note still fails, or that the writer wasn't asked about, gets a short plain note built from the
+    same facts (`template_note`, author "plain note from the facts"), so every moment has a note; the writer tries
+    again on the next run.
 - Settings come from environment variables (`goreport/settings.py`); there is no config file.
 
 ## Container

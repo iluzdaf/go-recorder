@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .board import COLS
+from .claims import claim_errors, grounded
 from .coach import check_note, check_numbers, stones_on_boards
 
 SCHEMA = {
@@ -48,6 +49,10 @@ How the facts work:
 - best_line_purposes / punish_line_purposes: for each numbered move of the two lines, what it verifiably does on the
   board (atari, capture, connection, extension, liberties, and "protects the cutting point at X").
 - confirmed_loss_200_visits: how costly the move was. Use it to judge how serious the mistake is; don't quote it.
+- your_move_purposes / your_move_captures: what the player's own move verifiably does on the board.
+- their_last_move: the opponent's move just before. When was_a_big_mistake is true, the opponent had just slipped:
+  start the note with that (name the move and list it in extra_marks), then say the better move is how to punish it.
+- where: the part of the board each key point is in. Use these words when you say where something is.
 
 Writing rules:
 - 40 to 90 words. Write like a friendly teacher talking over the board, in short plain sentences, not a report.
@@ -70,8 +75,17 @@ Writing rules:
   (e.g. "1 at L7 puts the three white stones in atari. White runs with 2 at M6, and 3 at O10 protects the cutting
   point at O9"). Only mention numbered moves that matter to the story, and set best_len / punish_len to the last
   one you mention. If a move's purposes are empty, don't mention it, and don't invent a purpose.
+- Every claim about what a move does must be in its purposes (or captures): only say a move puts stones in atari,
+  captures, cuts, connects or starts a ladder when its purposes say so, and name only the stones they name. A move
+  whose purposes are empty is simply the bigger or more urgent move: say that, and nothing about what it does.
+- Get the colours right: the board shows X for Black and O for White. Never call a stone Black's or White's, yours or
+  theirs, unless it is.
+- "After <your move>, <opponent> plays ..." and "(second board)" are only for punish_line, starting with its 1.
+  Number the two boards' moves in separate sentences.
+- Only say "shaded" when you set shade to true.
 - Say what the player's move did, what the better move does instead, and what went wrong. End with the habit to build
-  only if the facts support it.
+  only if the facts support it: the habit and the lesson must be about this position (don't borrow one from the
+  examples), so never mention captures, cuts or ladders there unless a move in the facts does that.
 """
 
 
@@ -122,6 +136,7 @@ def plain_level(rank: str | None) -> bool:
 
 def facts_hash(f: dict[str, Any], rules: str = RULES) -> str:
     keep = {k: f[k] for k in ("your_move", "best_move", "best_line", "punish_line", "confirmed_loss_200_visits")}
+    keep["their_last_move"] = f.get("their_last_move")
     keep["style"] = STYLE_VERSION   # changing the writing rules rewrites the notes
     if rules is not RULES:
         keep["rules"] = hashlib.sha1(rules.encode()).hexdigest()[:8]
@@ -174,6 +189,15 @@ def validate(note: dict[str, Any], fact: dict[str, Any]) -> list[str]:
     bad = check_numbers(note, fact)
     if bad:
         errs.append("numbered moves that don't match the drawn lines: " + ", ".join(bad))
+    errs += claim_errors(note, fact)
+    borrowed = grounded(note["lesson"], fact)
+    if borrowed:
+        errs.append("the lesson is about something no move here does (" + ", ".join(borrowed) +
+                    "): give the habit this position teaches")
+    last = fact.get("their_last_move") or {}
+    if last.get("was_a_big_mistake") and not re.search(rf"\b{re.escape(last['move'])}\b", note["text"]):
+        errs.append(f"the opponent's last move, {last['move']}, was a big mistake: say so first, and that the better "
+                    "move punishes it (list it in extra_marks)")
     return errs
 
 
@@ -188,7 +212,9 @@ def write_notes(facts: list[dict[str, Any]], notes_path: Path, runner: Callable[
             key = (f["game_id"], f["move_number"])
             h = facts_hash(f, rules)
             n = by_key.get(key)
-            if n and n.get("facts_hash") in (None, h) and not (malformed(n, f) or validate(n, f)):
+            # a plain note from the facts is only a stand-in: the writer gets another go whenever it runs
+            if n and n.get("author") != TEMPLATE_AUTHOR and n.get("facts_hash") in (None, h) \
+                    and not (malformed(n, f) or validate(n, f)):
                 out.append({**n, "facts_hash": h})
                 continue
             feedback, note = None, None
@@ -200,7 +226,15 @@ def write_notes(facts: list[dict[str, Any]], notes_path: Path, runner: Callable[
                     break
                 feedback = "; ".join(errs)
             if note is None:
-                log(f"  move {f['move_number']} ({f['game_id']}): no explanation passed the checks ({feedback}); skipped")
+                plain = template_note(f)
+                if plain is None:
+                    log(f"  move {f['move_number']} ({f['game_id']}): no explanation passed the checks ({feedback}); "
+                        "skipped")
+                    continue
+                log(f"  move {f['move_number']} ({f['game_id']}): no explanation passed the checks ({feedback}); "
+                    "using the plain note made from the facts")
+                out.append({"game_id": f["game_id"], "move_number": f["move_number"], **plain, "facts_hash": h,
+                            "author": TEMPLATE_AUTHOR})
                 continue
             log(f"  move {f['move_number']} ({f['game_id']}): written")
             out.append({"game_id": f["game_id"], "move_number": f["move_number"], **note, "facts_hash": h, "author": author})
@@ -242,3 +276,116 @@ def malformed(note: dict[str, Any], fact: dict[str, Any]) -> list[str]:
         if bad:
             errs.append(f"{k} must hold board points like D4 only, not: " + ", ".join(map(str, bad)))
     return errs
+
+
+# ---------- a plain note made from the facts, when the writer can't produce one that passes ----------------------
+
+TEMPLATE_AUTHOR = "plain note from the facts"
+
+LESSONS = {
+    "answered": "Ask 'do I have to answer?' before you reply",
+    "ignored": "Answer a threat before you play elsewhere",
+    "gote": "Look for a move your opponent has to answer",
+    "left_weak": "Make your weak group safe first",
+    "missed_attack": "Attack a weak group when you can",
+    "overcautious": "Don't defend a group that is already safe",
+    "capture": "Look for captures first",
+    "atari": "Look for a move that puts stones in atari",
+    "cut": "Look for cuts before other moves",
+    "connect": "Connect your stones before playing elsewhere",
+}
+DEFAULT_LESSON = "Look for the biggest move on the board"
+
+
+def _does(does: list[str], colour: str, you: str) -> tuple[str | None, str | None, list[str]]:
+    """What a move does, in plain words, from its checked purposes: (phrase, kind, points the phrase names)."""
+    from .claims import COORD
+    mine = colour == you
+    for d in does:
+        if "removed at" in d:
+            pts = COORD.findall(d.split("removed at", 1)[1])
+            return f"captures {_list(pts)}", "capture", pts
+    for d in does:
+        if "down to 1 liberty" in d or "put on 1 liberty" in d:
+            pts = COORD.findall(d)
+            return f"puts {_list(pts)} in atari", "atari", pts
+    for d in does:
+        if "sits between" in d and ":" in d:
+            pts = COORD.findall(d.split(":", 1)[1])
+            return f"cuts {_list(pts)} apart", "cut", pts
+    for d in does:
+        if "joins" in d and "previously separate" in d:
+            return f"connects {'your' if mine else 'their'} stones", "connect", []
+    for d in does:
+        if "protects the cutting point" in d:
+            pts = COORD.findall(d.split("cutting point", 1)[1].split(":")[0])
+            return f"protects the cut at {_list(pts)}", "connect", pts
+    return None, None, []
+
+
+def _list(pts: list[str]) -> str:
+    pts = list(dict.fromkeys(pts))[:3]
+    return pts[0] if len(pts) == 1 else ", ".join(pts[:-1]) + " and " + pts[-1]
+
+
+def _colour(c: str) -> str:
+    return "Black" if c == "B" else "White"
+
+
+def template_note(fact: dict[str, Any]) -> dict[str, Any] | None:
+    """A short, plain note built only from the checked facts, for a moment the writer couldn't explain: what the
+    opponent's slip was (if any), what the better move does, and what happens after the move played. Returns None if
+    even this doesn't pass the checks."""
+    you, opp = fact["you"], "W" if fact["you"] == "B" else "B"
+    marks: list[str] = []
+    out: list[str] = []
+    last = fact.get("their_last_move") or {}
+    if last.get("was_a_big_mistake"):
+        out.append(f"{_colour(opp)}'s last move at {last['move']} was a mistake, and this was the moment to punish it.")
+        marks.append(last["move"])
+    purposes = {p["n"]: p for p in fact.get("best_line_purposes") or []}
+    best_phrase, kind, pts = _does((purposes.get(1) or {}).get("does", []), you, you)
+    marks += pts
+    played_phrase, _, ppts = _does(fact.get("your_move_purposes") or [], you, you)
+    if played_phrase:
+        out.append(f"You played {fact['your_move']}, which {played_phrase}.")
+        marks += ppts
+    else:
+        out.append(f"You played {fact['your_move']}.")
+    if best_phrase:
+        out.append(f"The better move is 1 at {fact['best_move']}: it {best_phrase}.")
+    else:
+        out.append(f"The better move is 1 at {fact['best_move']}, the bigger move here.")
+    punish_len = 0
+    if fact.get("punish_line"):
+        first = fact["punish_line"][0]
+        pp = {p["n"]: p for p in fact.get("punish_line_purposes") or []}
+        ph, _, qpts = _does((pp.get(1) or {}).get("does", []), first["color"], you)
+        marks += qpts
+        out.append(f"After {fact['your_move']}, {_colour(first['color'])} plays 1 at {first['move']} (second board)"
+                   + (f", which {ph}." if ph else " and gets the next big point."))
+        punish_len = 1
+    lesson = LESSONS.get(fact.get("moment_type") or "") or LESSONS.get(kind or "") or DEFAULT_LESSON
+    out.append(f"{lesson}.")
+    text = " ".join(out)
+    if len(text.split()) < 30:
+        text += " Compare the two boards: the first shows the better move, the second what your move allowed."
+    group = (fact.get("weak_group") or {}).get("stones") or []
+    note = {"lesson": lesson, "text": text, "best_len": 1, "punish_len": punish_len,
+            "extra_marks": sorted(set(marks) - {fact["your_move"], fact["best_move"]}), "shade": False,
+            "group_stones": group[:1]}
+    if malformed(note, fact) or validate(note, fact):
+        return None
+    return note
+
+
+def fill_missing(facts_by: dict[int, dict[str, Any]], notes: dict[int, dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    """Every moment gets a note: where none was written (the writer failed, or wasn't asked because the move's loss
+    didn't hold up on a deeper look), a plain note from the facts stands in."""
+    out = dict(notes)
+    for mv, f in facts_by.items():
+        if mv not in out:
+            t = template_note(f)
+            if t:
+                out[mv] = {"game_id": f["game_id"], "move_number": mv, **t, "author": TEMPLATE_AUTHOR}
+    return out
