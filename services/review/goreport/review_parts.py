@@ -4,7 +4,7 @@
     data/review/<game_id>/moments.json    after patterns  the turning point and the costliest moves, with their lines
     data/review/<game_id>/groups.json     after safety    groups left weak, attacks missed, defences not needed
     data/review/<game_id>/sente.json      after sente     sente and gote moments
-    data/review/<game_id>/summary.json    after summary   "how the game went", the habits to work on, what went well
+    data/review/<game_id>/summary.json    after summary   "how the game went", what went well
 
 moments.json is written again after safety and sente: a move shown there is left out of moments.
 Written notes (the notes step) are added to the moments, groups and sente parts when they exist, so those parts are
@@ -229,32 +229,26 @@ def sente_moments(game, rows, data: Path, cfg, write: bool, skip: set[int]) -> d
 # ---------- summary ---------------------------------------------------------------------------
 
 def summary(game, rows, data: Path, cfg, write: bool, key: dict, groups: dict | None, sente: dict | None) -> dict[str, Any] | None:
-    """How the game went (the LLM's summary over the story facts), the habits to work on first, and what went well.
+    """How the game went (the LLM's summary over the story facts), and what went well.
     None until the summary is written."""
     from .game_report import real_turning_point
     from .game_summary import ensure_summary, summary_facts
-    from .reasons import reach_of
     from .themes import THEMES, load_picks
 
     mine = [r for r in rows if r["is_me"]]
     theirs = [r for r in rows if not r["is_me"]]
-    by_mv = {r["move_number"]: r for r in rows}
     outcome, dec, gradual = real_turning_point(rows, game["board_size"])
     moments = (groups or {}).get("moments", []) + (sente or {}).get("moments", []) + key["moments"]
     picks = load_picks(data)
-    habits: dict[str, list[dict[str, Any]]] = {}
-    for m in sorted(moments, key=lambda m: -by_mv[m["move_number"]]["point_loss"]):
-        habit = ((m.get("note") or {}).get("lesson")) or m.get("title") or f"Your biggest {m.get('phase', '')} mistake"
+    for m in moments:
         if m.get("theme_source") == "none" and picks.get((game["game_id"], m["move_number"])) in THEMES:
             m["theme"] = picks[(game["game_id"], m["move_number"])]
-        habits.setdefault(habit, []).append({"mv": m["move_number"]})
-    facts = summary_facts(game, rows, mine, theirs, outcome, dec, habits, lambda rs: _acc(list(rs)), PHASES, data,
+    facts = summary_facts(game, rows, mine, theirs, outcome, dec, lambda rs: _acc(list(rs)), PHASES, data,
                           gradual)
     visual = facts.pop("_visual", [])
     text = ensure_summary(data, cfg, game["game_id"], facts, write)
     if not text:
         return None
-    focus = sorted(habits.items(), key=lambda kv: min(reach_of(by_mv[m["mv"]])[0] for m in kv[1]))
     good = []
     if groups is not None and not groups["moments"]:
         good.append("No group of yours was left in danger, and you didn't defend groups that were already safe.")
@@ -265,8 +259,6 @@ def summary(game, rows, data: Path, cfg, write: bool, key: dict, groups: dict | 
     return {
         "text": text,
         "boards": [{k: v for k, v in b.items() if k != "html"} for b in visual],
-        "habits": [{"habit": h, "moves": sorted(m["mv"] for m in ms if reach_of(by_mv[m["mv"]])[0] < 2)}
-                   for h, ms in focus if any(reach_of(by_mv[m["mv"]])[0] < 2 for m in ms)],
         "went_well": good,
         "brilliant": brilliant,
     }

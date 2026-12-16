@@ -37,8 +37,8 @@ Rules:
 - If the game was already decided early, say so, and keep the later mistakes in proportion. Don't call an early
   opening move decisive unless decisive_moment names it. When decisive_moment has a move, name it as the turning
   point in one sentence ("the turning point was move 142, when ..."); a board of it is shown under the summary.
-- End with how the game was decided or how it ended. Don't add a takeaway, advice, a habit or a lesson: the habits
-  to work on are listed right under the summary.
+- End with how the game was decided or how it ended. Don't add a takeaway, advice, a habit or a lesson: the
+  key-moment notes on the board teach those.
 """
 
 
@@ -57,7 +57,7 @@ def _word(acc_me: float | None, acc_opp: float | None) -> str | None:
         "much worse than your opponent"
 
 
-def summary_facts(game, rows, mine, theirs, outcome, dec, habits, acc, phases, data: Path,
+def summary_facts(game, rows, mine, theirs, outcome, dec, acc, phases, data: Path,
                   gradual: bool = False) -> dict[str, Any]:
     from .game_report import my_winrates
 

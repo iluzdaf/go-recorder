@@ -31,7 +31,7 @@ describe("readReviewSide", () => {
                     },
                     groups: { moments: [{ move_number: 56, title: "Defended a group that was already safe", played: "C14", better: "E2" }] },
                     sente: { moments: [{ title: "No move number" }] },
-                    summary: { text: "A close game until move 112.", habits: [{ habit: "Check group safety", moves: [56] }], went_well: ["Strong opening."] },
+                    summary: { text: "A close game until move 112.", went_well: ["Strong opening."] },
                 },
             }),
             "B"
@@ -45,7 +45,6 @@ describe("readReviewSide", () => {
             winChance: [0.5, 0.55, 0.2],
             turningPoint: 144,
             summary: "A close game until move 112.",
-            habits: ["Check group safety"],
             wentWell: ["Strong opening."],
         });
         expect(view?.moments.map((m) => [m.moveNumber, m.title, m.note])).toEqual([
@@ -65,7 +64,7 @@ describe("readReviewSide", () => {
     it("copes with parts that aren't the expected shape", () => {
         const view = readReviewSide(review({ B: { overview: "nope", moments: { moments: "nope" }, summary: 3 } }), "B");
 
-        expect(view).toMatchObject({ accuracy: null, winChance: [], moments: [], summary: null, habits: [] });
+        expect(view).toMatchObject({ accuracy: null, winChance: [], moments: [], summary: null });
     });
 });
 
