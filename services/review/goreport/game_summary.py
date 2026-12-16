@@ -2,7 +2,8 @@
 
 Facts are words, not numbers: who was ahead in each phase, where the lead changed hands, how each phase went
 compared with the opponent, the moves that cost the most. The LLM (llm.py) writes the summary;
-checks reject numbers other than move numbers, engine talk and coordinates that aren't in the facts.
+checks reject numbers other than move numbers, engine talk and coordinates that aren't in the facts, a lost group
+put at moves no swing covers, and areas given to the side that doesn't hold them (story_errors).
 Cached in data/derived/game_summaries/<game_id>[-for-<name>].json, keyed by a hash of the facts and the rules.
 """
 
@@ -31,6 +32,11 @@ Rules:
 - Then where the game swung: name the areas of the board ("the upper right", "the center") and what happened there
   (a group lost, an area taken) only as the facts state it.
 - Use ONLY the facts below. Don't invent fights, groups or reasons.
+- Tie each event to its own moves: a swing or a lost group happened at the moves its big_swings entry gives. The
+  turning point is only where the lead changed for good; don't say a group was lost there unless a big_swings entry
+  with a lost group covers that move.
+- Say who holds an area only as the facts list it: at_the_end for the end of the game, after_the_opening for the
+  opening. Areas under shared_or_undecided belong to nobody, so don't give them to either side.
 - No statistics: no percentages, points, scores or accuracy numbers. Move numbers are fine ("around move 120").
   Coordinates only if they appear in the facts.
 - Never mention KataGo, an engine or an AI, and don't hedge with "expects" or "thinks".
@@ -128,6 +134,107 @@ def validate(text: str, facts: dict[str, Any]) -> list[str]:
     eng = ENGINE_TALK.findall(text)
     if eng:
         errs.append("don't mention the engine or hedge: " + ", ".join(eng))
+    errs += story_errors(text, facts)
+    return errs
+
+
+# ---------- story checks: events at their own moves, areas held by the side the facts say -------------------------
+
+AREA = re.compile(r"\b(upper left|upper right|lower left|lower right|left side|right side|top|bottom|cent(?:er|re))\b",
+                  re.I)
+MOVES = re.compile(r"\bmoves? (\d+)(?:\s*(?:-|–|to)\s*(\d+))?", re.I)
+GROUP_LOST = re.compile(r"\b(group|stones)\b.*\b(lost|died|dead|captured|killed|fell)\b|"
+                        r"\b(lost|captured|killed)\b.*\b(group|stones)\b", re.I)
+SWING_VERB = re.compile(r"\b(turn\w*|shift\w*|swung|swing\w*|went|moved|tipp\w*)\b", re.I)
+TO_YOU = re.compile(r"\b(in your favou?r|your way|(back )?to you|for you)\b", re.I)
+TO_THEM = re.compile(r"\b(in their favou?r|their way|to them|in your opponent's favou?r|to your opponent)\b", re.I)
+HOLD = re.compile(r"\b(hold\w*|held|kept|owned|controll\w*)\b", re.I)
+END_WORDS = re.compile(r"\b(end\w*|finish\w*|final\w*)\b", re.I)
+OPENING_WORDS = re.compile(r"\b(opening|early)\b", re.I)
+SEP = re.compile(r",? while |; |,? but |,? whereas |, and (?=they|your opponent|you\b)", re.I)
+TOLERANCE = 5   # moves either side of a swing's range
+
+
+def _area(name: str) -> str:
+    n = name.lower()
+    return "center" if n.startswith("cent") else n
+
+
+def _sentences(text: str) -> list[str]:
+    return [x for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()]
+
+
+def _side(clause: str, you_played: str) -> str | None:
+    """Whose areas a clause talks about: 'you', 'them' or None when it can't tell."""
+    them = re.search(r"\b(opponent|they|them|their)\b", clause, re.I)
+    you = re.search(r"\byou\b", clause, re.I)
+    colour = {c: ("you" if c == you_played else "them") for c in ("Black", "White")}
+    named = {colour[m] for m in re.findall(r"\b(Black|White)\b", clause)}
+    sides = ({"them"} if them else set()) | ({"you"} if you else set()) | named
+    return sides.pop() if len(sides) == 1 else None
+
+
+def _ranges(sentence: str) -> list[tuple[int, int]]:
+    return [(int(a), int(b or a)) for a, b in MOVES.findall(sentence)]
+
+
+def _swing_range(e: dict[str, Any]) -> tuple[int, int]:
+    a, _, b = str(e.get("moves", "")).partition("-")
+    return int(a), int(b or a)
+
+
+def drop_wrong_sentences(text: str, facts: dict[str, Any]) -> str | None:
+    """The summary without the sentences the story checks reject, when what's left passes every check; else None."""
+    keep = [s for s in _sentences(text) if not story_errors(s, facts)]
+    rest = " ".join(keep)
+    return rest if keep and len(keep) < len(_sentences(text)) and not validate(rest, facts) else None
+
+
+def story_errors(text: str, facts: dict[str, Any]) -> list[str]:
+    """Sentences that put a lost group at moves no swing covers, give an area to the side that doesn't hold it, or
+    swing an area the wrong way."""
+    story = facts.get("story") or {}
+    swings = story.get("big_swings") or []
+    you_played = facts.get("you_played", "Black")
+    errs: list[str] = []
+
+    def near(rng, swing_rng):
+        return rng[0] <= swing_rng[1] + TOLERANCE and rng[1] >= swing_rng[0] - TOLERANCE
+
+    lost = [(e, _swing_range(e)) for e in swings if e.get("what_happened")]
+    for s in _sentences(text):
+        for part in re.split(r",? and |; |,? while |,? but ", s):
+            if not GROUP_LOST.search(part):
+                continue
+            for rng in _ranges(part):
+                if not any(near(rng, r) for _, r in lost):
+                    when = "; ".join(f"moves {e['moves']} ({e['what_happened']}, {e['region']})" for e, _ in lost)
+                    errs.append(f"'{s.strip()}' puts a lost group at move {rng[0]}"
+                                + (f", but groups were lost only at {when}" if when else ", but no group was lost then"))
+                    break
+        for clause in SEP.split(s):
+            areas = {_area(a) for a in AREA.findall(clause)}
+            if not areas:
+                continue
+            side = _side(clause, you_played)
+            if SWING_VERB.search(clause):
+                way = "your way" if TO_YOU.search(clause) else "their way" if TO_THEM.search(clause) else None
+                for a in sorted(areas):
+                    if way and not any(e.get("region") == a and e.get("went") == way for e in swings):
+                        errs.append(f"'{clause.strip()}' says the {a} went {way}, but no swing there did")
+            if side and HOLD.search(clause):
+                snap = story.get("at_the_end") if END_WORDS.search(s) else \
+                    story.get("after_the_opening") if OPENING_WORDS.search(s) else None
+                if not snap:
+                    continue
+                own = set(snap.get("you_hold" if side == "you" else "they_hold", []))
+                other = set(snap.get("they_hold" if side == "you" else "you_hold", []))
+                shared = set(snap.get("shared_or_undecided", []))
+                who = "you" if side == "you" else "your opponent"
+                for a in sorted(areas - own):
+                    if a in other or a in shared:
+                        errs.append(f"'{clause.strip()}' gives the {a} to {who}, but the facts list it as "
+                                    + ("the other side's" if a in other else "shared or undecided"))
     return errs
 
 
@@ -144,6 +251,7 @@ def ensure_summary(data: Path, cfg: dict[str, Any], gid: str, facts: dict[str, A
     try:
         runner = llm.runner(cfg, schema=SCHEMA)
         feedback = None
+        last_trimmed = None
         for _ in range(3):
             p = f"{RULES.replace('{level}', level_words(facts.get('player_rank')))}\nFacts:\n{json.dumps(facts, ensure_ascii=False)}\n\nReturn the JSON object only."
             if feedback:
@@ -155,6 +263,14 @@ def ensure_summary(data: Path, cfg: dict[str, Any], gid: str, facts: dict[str, A
                 print("  summary: written")
                 return text
             feedback = "; ".join(errs)
+            trimmed = drop_wrong_sentences(text, facts)
+            if trimmed:
+                last_trimmed = trimmed
+        if last_trimmed:   # the last good-enough answer, minus the sentences that got the story wrong
+            path.write_text(json.dumps({"summary": last_trimmed, "hash": h, "author": llm.author(cfg) + ", trimmed",
+                                        "facts": facts}, ensure_ascii=False, indent=1))
+            print("  summary: written without the sentences that failed the story checks")
+            return last_trimmed
         print(f"  summary: none passed the checks ({feedback})")
     except Exception as e:  # noqa: BLE001
         print(f"  summary: couldn't write ({e})")
@@ -272,7 +388,7 @@ def story_facts(game: dict[str, Any], rows: list[dict[str, Any]], deep: dict[str
         "around_move": t0,
         "you_hold": [k for k, d in c0.items() if _holder(d) == "yours"],
         "they_hold": [k for k, d in c0.items() if _holder(d) == "theirs"],
-        "undecided": [k for k, d in c0.items() if _holder(d) == "shared or undecided"],
+            "shared_or_undecided": [k for k, d in c0.items() if _holder(d) == "shared or undecided"],
         "your_area_is": shape(you_sec, you_all), "their_area_is": shape(th_sec, th_all),
     }
     events = []
@@ -323,5 +439,6 @@ def story_facts(game: dict[str, Any], rows: list[dict[str, Any]], deep: dict[str
     out["_visual"] = visual[:3]
     fin = ctrl[snaps[-1]]
     out["at_the_end"] = {"you_hold": [k for k, d in fin.items() if _holder(d) == "yours"],
-                         "they_hold": [k for k, d in fin.items() if _holder(d) == "theirs"]}
+                         "they_hold": [k for k, d in fin.items() if _holder(d) == "theirs"],
+                         "shared_or_undecided": [k for k, d in fin.items() if _holder(d) == "shared or undecided"]}
     return out
