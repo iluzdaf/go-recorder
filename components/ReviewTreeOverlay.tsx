@@ -127,6 +127,18 @@ export function CommentCard({
             ? null
             : info.title ?? (fixed ? (info.number > 0 ? t("moveNumber").replace("{move}", String(info.number)) : t("reviewTreeStart")) : null);
     const canToggle = fixed || Boolean(info.comment);
+    // which move this is, above a title: the game's move number, or the move's number within its line
+    const where =
+        title && title !== info.title
+            ? null
+            : info.kind === "main"
+              ? info.number > 0
+                  ? t("moveNumber").replace("{move}", String(info.number))
+                  : null
+              : t(info.kind === "better" ? "lineMoveBetter" : info.kind === "after" ? "lineMoveAfter" : "lineMoveShared").replace(
+                    "{move}",
+                    String(info.number)
+                );
     const accent =
         info.kind === "better"
             ? "border-l-sky-600 dark:border-l-sky-400"
@@ -137,10 +149,13 @@ export function CommentCard({
     return (
         <section
             aria-label={t("reviewCommentLabel")}
-            className={`pointer-events-auto ${fixed && !collapsed ? "h-[6.75rem]" : ""} rounded-lg border border-l-4 border-zinc-200 bg-white/95 px-3 py-2 text-zinc-950 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-white ${accent}`}
+            className={`pointer-events-auto ${fixed && !collapsed ? "h-[7.5rem]" : ""} rounded-lg border border-l-4 border-zinc-200 bg-white/95 px-3 py-2 text-zinc-950 shadow-lg dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-white ${accent}`}
         >
             <div className={`flex items-start gap-2 ${fixed && !collapsed ? "h-full" : ""}`}>
                 <div className={`min-w-0 flex-1 ${fixed && !collapsed ? "flex h-full flex-col" : ""}`}>
+                    {where && title ? (
+                        <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{where}</p>
+                    ) : null}
                     {title ? <h2 className="text-sm font-semibold leading-snug">{title}</h2> : null}
                     {info.comment && !collapsed ? (
                         <p className={`mt-0.5 ${fixed ? "min-h-0 flex-1" : tall ? "max-h-[55dvh]" : "max-h-[22dvh]"} board-overlay-scroll overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300`}>
