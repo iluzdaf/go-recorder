@@ -250,6 +250,7 @@ export function buildReviewTree({
     side,
     sharedVariations = [],
     ownLine,
+    showLine = () => true,
 }: {
     boardSize: number;
     moves: Move[];
@@ -259,6 +260,8 @@ export function buildReviewTree({
     /** On a review line's own page: where the line leaves the game, and its kind, title and comments, shown on its
      * moves as on the game's page. */
     ownLine?: { from: number; kind: "better" | "after"; title: string | null; comments: string[] };
+    /** Whether to draw a key moment's line; the viewer can hide them (the moment's title and comment stay). */
+    showLine?: (moveNumber: number, kind: "better" | "after") => boolean;
 }): ReviewTree {
     const mainIds: number[] = [];
     const momentIds: number[] = [];
@@ -309,9 +312,13 @@ export function buildReviewTree({
 
             const mover = colorAfter(moves, m.moveNumber - 1, firstColor);
             // both lines belong to the moment, so they carry its title; their colour tells them apart
-            addLine(beforeId, m.better, placed.better, mover, "better", m.title ?? "The better move");
-            addLine(playedId, m.after, placed.after, other(mover), "after",
-                m.title ?? (m.played ? `What ${m.played} allows` : "What the move played allows"));
+            if (showLine(m.moveNumber, "better")) {
+                addLine(beforeId, m.better, placed.better, mover, "better", m.title ?? "The better move");
+            }
+            if (showLine(m.moveNumber, "after")) {
+                addLine(playedId, m.after, placed.after, other(mover), "after",
+                    m.title ?? (m.played ? `What ${m.played} allows` : "What the move played allows"));
+            }
         }
 
         if (ownLine) {
