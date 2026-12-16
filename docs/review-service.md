@@ -45,6 +45,8 @@
   - `moments.json` after patterns: the turning point and the costliest move of each phase.
   - `groups.json` after safety, `sente.json` after sente: those moments, each with an intro line.
   - `summary.json` after summary: "how the game went", the habits to work on, what went well.
+    - The summary ends on how the game was decided and names no habit, since the habits are listed right under it.
+    - Each habit is a moment's lesson (its title only when there is no note), so it reads as something to do, not as the mistake.
   - Written notes are added to their moments once the notes step has run.
   - Each moment gives the move, the better line, the line after the move played, and the points to mark or shade; the app replays the game's moves and draws the boards itself.
   - A part is written as soon as the steps behind it are done, so the review can fill in step by step. About 60 KB a side for a 145-move game.

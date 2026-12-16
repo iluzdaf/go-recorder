@@ -1,7 +1,7 @@
 """A few plain sentences under the win-chance chart: how the game went, from checked facts.
 
 Facts are words, not numbers: who was ahead in each phase, where the lead changed hands, how each phase went
-compared with the opponent, the moves that cost the most and the habits they teach. The LLM (llm.py) writes the summary;
+compared with the opponent, the moves that cost the most. The LLM (llm.py) writes the summary;
 checks reject numbers other than move numbers, engine talk and coordinates that aren't in the facts.
 Cached in data/derived/game_summaries/<game_id>[-for-<name>].json, keyed by a hash of the facts and the rules.
 """
@@ -38,7 +38,8 @@ Rules:
 - If the game was already decided early, say so, and keep the later mistakes in proportion. Don't call an early
   opening move decisive unless decisive_moment names it. When decisive_moment has a move, name it as the turning
   point in one sentence ("the turning point was move 142, when ..."); a board of it is shown under the summary.
-- End with the habit that mattered most, woven into a natural sentence (not quoted or after a colon).
+- End with how the game was decided or how it ended. Don't name a habit or a lesson: the habits to work on are
+  listed right under the summary.
 """
 
 
@@ -106,7 +107,6 @@ def summary_facts(game, rows, mine, theirs, outcome, dec, habits, acc, phases, d
     from .coach_writer import plain_level
     if plain_level(me["rank"]):
         f["words_not_to_use"] = ["sente", "gote", "initiative"]
-    f["habits_to_work_on"] = [{"habit": h, "moves": [m["mv"] for m in ms]} for h, ms in list(habits.items())[:3]]
     return f
 
 

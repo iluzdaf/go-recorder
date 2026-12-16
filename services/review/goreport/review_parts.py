@@ -244,7 +244,7 @@ def summary(game, rows, data: Path, cfg, write: bool, key: dict, groups: dict | 
     picks = load_picks(data)
     habits: dict[str, list[dict[str, Any]]] = {}
     for m in sorted(moments, key=lambda m: -by_mv[m["move_number"]]["point_loss"]):
-        habit = m.get("title") or ((m["note"] or {}).get("lesson")) or f"Your biggest {m.get('phase', '')} mistake"
+        habit = ((m.get("note") or {}).get("lesson")) or m.get("title") or f"Your biggest {m.get('phase', '')} mistake"
         if m.get("theme_source") == "none" and picks.get((game["game_id"], m["move_number"])) in THEMES:
             m["theme"] = picks[(game["game_id"], m["move_number"])]
         habits.setdefault(habit, []).append({"mv": m["move_number"]})
