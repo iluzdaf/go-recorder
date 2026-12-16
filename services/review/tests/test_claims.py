@@ -134,3 +134,16 @@ def test_long_lesson_is_repaired_not_rejected():
     fixed = repair({"lesson": text, "text": "short"}, f)
     assert fixed["text"] == text and fixed["lesson"] == lesson_for(f) == "Look for a move that puts stones in atari"
     assert repair({"lesson": "Short habit", "text": "x"}, f) == {"lesson": "Short habit", "text": "x"}
+
+
+def test_field_names_and_copied_example_lessons_are_rejected():
+    from goreport.coach_writer import copied_lessons
+
+    f = _fact()
+    body = ("You played H2 in the lower right corner. The better move is 1 at E4: it puts D4 in atari. White runs "
+            "with 2 at D3. After H2, White plays 1 at E4 (second board), which connects White's D4. Look at the "
+            "stones near your last move first.")
+    assert any("names fields" in e for e in validate(_note(body + " See D4 (extra_marks).", extra_marks=["D4"]), f))
+    assert copied_lessons("When you're ahead, close the gaps before small moves like this.") == [
+        "When ahead, close the gaps before small captures"]
+    assert copied_lessons("Look at the stones near your last move first.") == []

@@ -103,11 +103,34 @@ GROUP_WORD = re.compile(r"\bgroups?\b", re.I)
 ENGINE_TALK = re.compile(r"\b(?:KataGo|engine|AI|territory map|expects?|prefers?)\b", re.I)
 
 
+FIELD_NAMES = re.compile(r"\b(?:extra_marks|group_stones|best_len|punish_len|best_line|punish_line|\w+_purposes|"
+                         r"their_last_move|was_a_big_mistake|territory_map_flips|weak_group|moment_type)\b")
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z']+", text.lower())
+
+
+def copied_lessons(text: str, n: int = 5) -> list[str]:
+    """Example lessons (prompts/coach_examples.json) that the text repeats five words in a row of: a habit borrowed
+    from another position."""
+    words = _words(text)
+    have = {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
+    out = []
+    for e in _EXAMPLES:
+        ew = _words(e["lesson"])
+        if any(tuple(ew[i:i + n]) in have for i in range(len(ew) - n + 1)):
+            out.append(e["lesson"])
+    return out
+
+
 def stray_numbers(text: str) -> list[str]:
     """Numbers in the text that aren't a coordinate or a drawn-line move number ("1 at J16")."""
     rest = MOVE_NO.sub(" ", COORD.sub(" ", text))
     return [m.group(0).strip() for m in STAT.finditer(rest)]
 
+
+_EXAMPLES = json.loads((Path(__file__).parent / "prompts" / "coach_examples.json").read_text())
 
 STYLE_VERSION = hashlib.sha1(
     (RULES + (Path(__file__).parent / "prompts" / "coach_examples.json").read_text()).encode()).hexdigest()[:8]
@@ -194,6 +217,14 @@ def validate(note: dict[str, Any], fact: dict[str, Any]) -> list[str]:
     if borrowed:
         errs.append("the lesson is about something no move here does (" + ", ".join(borrowed) +
                     "): replace it with a different short habit, under 9 words, that this position teaches")
+    fields = FIELD_NAMES.findall(note["text"])
+    if fields:
+        errs.append("the text names fields of the facts (" + ", ".join(sorted(set(fields))) + "): write for the "
+                    "player, and put marks in extra_marks only")
+    copied = copied_lessons(note["text"] + " " + note["lesson"])
+    if copied:
+        errs.append("the habit is copied from an example (" + "; ".join(copied) + "): write the one this position "
+                    "teaches")
     last = fact.get("their_last_move") or {}
     if last.get("was_a_big_mistake") and not re.search(rf"\b{re.escape(last['move'])}\b", note["text"]):
         errs.append(f"the opponent's last move, {last['move']}, was a big mistake: say so first, and that the better "
