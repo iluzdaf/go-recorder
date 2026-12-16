@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.6.0",
+        "date": "2026-12-16",
+        "title": "Your opponent's key point is your key point.",
+        "items": [
+            {
+                "id": "game-reviews",
+                "text": "Get a review of a shared game, with better moves and variations in its game tree."
+            }
+        ]
+    },
+    {
         "version": "0.5.0",
         "date": "2026-06-16",
         "title": "There is death in the hane.",

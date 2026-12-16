@@ -114,6 +114,21 @@ describe("buildReviewTree", () => {
         expect(hasVariations(rt)).toBe(true);
     });
 
+    it("leaves out the lines the viewer hid, keeping the moment's title, comment and stop", () => {
+        const rt = buildReviewTree({
+            boardSize: 9,
+            moves,
+            review,
+            side: "B",
+            showLine: (moveNumber, kind) => !(moveNumber === 3 && kind === "better"),
+        });
+        const { tree, mainIds } = rt;
+        expect(tree.get(mainIds[2])!.children).toHaveLength(1);
+        expect(tree.get(mainIds[3])!.children[1].data.GV).toEqual(["after"]);
+        expect(nodeInfo(tree, mainIds[3])).toMatchObject({ title: "The costliest opening move", comment: "Your move at C3 was too small." });
+        expect(rt.stops).toContain(mainIds[3]);
+    });
+
     it("switching player shows that player's moments", () => {
         const rt = buildReviewTree({ boardSize: 9, moves, review, side: "W" });
         expect(rt.stops).toEqual([rt.mainIds[0], rt.mainIds[2], rt.mainIds[6]]);

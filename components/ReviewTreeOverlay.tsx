@@ -104,12 +104,15 @@ export function TreeStrip({
     );
 }
 
+export type MoreVariations = { count: number; onShow: () => void };
+
 export function CommentCard({
     info,
     collapsed,
     onToggle,
     tall = false,
     fixed = false,
+    more,
 }: {
     info: TreeNodeInfo;
     collapsed: boolean;
@@ -119,9 +122,11 @@ export function CommentCard({
     /** Below the board: always shown at one height (the move number when there is nothing to say), so the board
      * doesn't move as you step or as the review loads. */
     fixed?: boolean;
+    /** Shared variations at this move that the tree leaves out, with a button to add them. */
+    more?: MoreVariations;
 }) {
     // a shared variation shows as a grey line in the tree; the Variations tab lists them with links
-    if (!fixed && (info.kind === "shared" || (!info.title && !info.comment))) return null;
+    if (!fixed && !more && (info.kind === "shared" || (!info.title && !info.comment))) return null;
     const title =
         info.kind === "shared" && !fixed
             ? null
@@ -157,6 +162,15 @@ export function CommentCard({
                         <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{where}</p>
                     ) : null}
                     {title ? <h2 className="text-sm font-semibold leading-snug">{title}</h2> : null}
+                    {more ? (
+                        <button
+                            type="button"
+                            onClick={more.onShow}
+                            className="self-start text-xs font-medium text-zinc-600 underline underline-offset-2 dark:text-zinc-300"
+                        >
+                            {more.count === 1 ? t("variationMoreAtMoveOne") : t("variationMoreAtMove").replace("{count}", String(more.count))}
+                        </button>
+                    ) : null}
                     {info.comment && !collapsed ? (
                         <p className={`mt-0.5 ${fixed ? "min-h-0 flex-1" : tall ? "max-h-[55dvh]" : "max-h-[22dvh]"} board-overlay-scroll overflow-y-auto overscroll-contain text-sm leading-snug text-zinc-700 dark:text-zinc-300`}>
                             {info.comment}
@@ -187,6 +201,7 @@ export default function ReviewTreeOverlay({
     collapsed,
     onToggleComment,
     onReserveBottom,
+    more,
 }: {
     reviewTree: ReviewTree;
     currentId: number;
@@ -196,10 +211,11 @@ export default function ReviewTreeOverlay({
     onToggleComment: () => void;
     /** Told how much room the cards take below the board, so the board can sit above them (0 beside it). */
     onReserveBottom?: (pixels: number) => void;
+    more?: MoreVariations;
 }) {
     const rootRef = useRef<HTMLDivElement>(null);
     const [sideWidth, setSideWidth] = useState<number | null>(null);
-    const hasCard = info.kind !== "shared" && Boolean(info.title || info.comment);
+    const hasCard = Boolean(more) || (info.kind !== "shared" && Boolean(info.title || info.comment));
     const shown = showTree || hasCard;
     // below the board the card is always there, so the layout stays put
     const fixedCard = showTree && sideWidth === null;
@@ -243,7 +259,7 @@ export default function ReviewTreeOverlay({
             }
         >
             {hasCard || fixedCard ? (
-                <CommentCard info={info} collapsed={collapsed} onToggle={onToggleComment} tall={sideWidth !== null} fixed={fixedCard} />
+                <CommentCard info={info} collapsed={collapsed} onToggle={onToggleComment} tall={sideWidth !== null} fixed={fixedCard} more={more} />
             ) : null}
             {showTree ? (
                 <TreeStrip reviewTree={reviewTree} currentId={currentId} stops={reviewTree.stops} tall={sideWidth !== null} />

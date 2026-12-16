@@ -46,6 +46,17 @@ import SgfSharePanel from "./SgfSharePanel";
 import ShareReviewPanel, { useShareReview } from "./ShareReviewPanel";
 import ReviewTreeOverlay from "./ReviewTreeOverlay";
 import type { ReviewLineLink, SharedVariation } from "../lib/sharedVariations";
+import {
+    foldedAt,
+    readVariationView,
+    sharedVariationsInTree,
+    showsReviewLine,
+    toggleHidden,
+    variationGroups,
+    writeVariationView,
+    type VariationView,
+} from "../lib/variationList";
+import VariationList from "./VariationList";
 import type { ReviewSide } from "../lib/reviewStore";
 import {
     buildReviewTree,
@@ -174,6 +185,26 @@ function useSharedVariations(slug: string) {
     return variations;
 }
 
+// Which variations the viewer hid, kept on this device per game (this board only renders in the browser).
+function storage() {
+    return typeof window === "undefined" ? null : window.localStorage;
+}
+
+function useVariationView(slug: string) {
+    const [saved, setSaved] = useState(() => ({ slug, view: readVariationView(storage(), slug) }));
+    const view = saved.slug === slug ? saved.view : readVariationView(storage(), slug);
+    const update = useCallback(
+        (change: (view: VariationView) => VariationView) =>
+            setSaved((current) => {
+                const next = change(current.slug === slug ? current.view : readVariationView(storage(), slug));
+                writeVariationView(storage(), slug, next);
+                return { slug, view: next };
+            }),
+        [slug]
+    );
+    return [view, update] as const;
+}
+
 const HEADER_BUTTON_ROOM = 56;
 
 export default function ShareGoBoard({
@@ -249,6 +280,27 @@ export default function ShareGoBoard({
     const { review, loaded: reviewLoaded } = useShareReview(share.slug);
     const { variations: sharedVariations, reviewLines } = useSharedVariations(share.slug);
     const [reviewSide, setReviewSide] = useState<ReviewSide>("B");
+    const [variationView, updateVariationView] = useVariationView(share.slug);
+    // moves where the viewer asked for every shared variation in the tree, not only the newest few
+    const [expandedMoves, setExpandedMoves] = useState<ReadonlySet<number>>(() => new Set());
+    const toggleExpanded = useCallback(
+        (moveNumber: number) =>
+            setExpandedMoves((current) => {
+                const next = new Set(current);
+                if (next.has(moveNumber)) next.delete(moveNumber);
+                else next.add(moveNumber);
+                return next;
+            }),
+        []
+    );
+    const treeVariations = useMemo(
+        () => sharedVariationsInTree(sharedVariations, variationView, expandedMoves),
+        [sharedVariations, variationView, expandedMoves]
+    );
+    const groups = useMemo(
+        () => variationGroups({ reviewLines, sharedVariations, side: reviewSide, view: variationView, expandedMoves }),
+        [reviewLines, sharedVariations, reviewSide, variationView, expandedMoves]
+    );
     // The review variation move shown, with the tree it belongs to; none on the game itself (then
     // visibleMoveCount says where)
     const [variationNode, setVariationNode] = useState<{ tree: unknown; id: number } | null>(null);
@@ -260,7 +312,8 @@ export default function ShareGoBoard({
                 moves: share.gameState.moves,
                 review,
                 side: reviewSide,
-                sharedVariations,
+                sharedVariations: treeVariations,
+                showLine: (moveNumber, kind) => showsReviewLine(variationView, reviewSide, moveNumber, kind),
                 ownLine:
                     share.madeBy === "review" && share.lineKind && typeof share.baseMoveCount === "number"
                         ? {
@@ -276,7 +329,8 @@ export default function ShareGoBoard({
             reviewSide,
             share.boardSize,
             share.gameState.moves,
-            sharedVariations,
+            treeVariations,
+            variationView,
             share.madeBy,
             share.lineKind,
             share.baseMoveCount,
@@ -553,6 +607,9 @@ export default function ShareGoBoard({
         [goToNode, nextStopId]
     );
     const currentInfo = nodeInfo(reviewTree.tree, currentNodeId);
+    // on a game move with shared variations the tree leaves out: show them from the card
+    const foldedHere =
+        variationNodeId === null && !expandedMoves.has(visibleMoveCount) ? foldedAt(groups, visibleMoveCount) : 0;
 
     const handlePreviewCaptionMove = useCallback((moveIndex: number) => {
         setVisibleMoveCount(moveIndex + 1);
@@ -623,47 +680,17 @@ export default function ShareGoBoard({
                                 : null
                         }
                         variationsContent={
-                            sharedVariations.length === 0 && reviewLines.length === 0 ? undefined : (
-                                <div className="flex flex-col gap-4">
-                                    {reviewLines.some((l) => l.side === reviewSide) ? (
-                                        <section className="flex flex-col gap-1">
-                                            <h3 className="text-sm font-semibold">{t("variationsFromReview")}</h3>
-                                            <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-neutral-700">
-                                                {reviewLines
-                                                    .filter((l) => l.side === reviewSide)
-                                                    .map((l) => (
-                                                        <li key={l.slug} className="flex items-center justify-between gap-3 py-2 text-sm">
-                                                            <span className="min-w-0">
-                                                                <span className="block font-medium">{l.title ?? t("reviewLineUntitled")}</span>
-                                                                <span className="block text-zinc-600 dark:text-zinc-400">
-                                                                    <span className={`mr-1.5 inline-block size-2 rounded-full ${l.kind === "better" ? "bg-sky-600 dark:bg-sky-400" : "bg-orange-500 dark:bg-orange-400"}`} />
-                                                                    {t(l.kind === "better" ? "reviewLineBetter" : "reviewLineAfter").replace("{move}", String(l.moveNumber))}
-                                                                </span>
-                                                            </span>
-                                                            <a href={`/shares/${l.slug}`} className="shrink-0 font-medium underline underline-offset-2">
-                                                                {t("sharedVariationOpen")}
-                                                            </a>
-                                                        </li>
-                                                    ))}
-                                            </ul>
-                                        </section>
-                                    ) : null}
-                                    {sharedVariations.length > 0 ? (
-                                        <section className="flex flex-col gap-1">
-                                            <h3 className="text-sm font-semibold">{t("variationsFromPeople")}</h3>
-                                            <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-neutral-700">
-                                                {sharedVariations.map((v) => (
-                                                    <li key={v.slug} className="flex items-center justify-between gap-3 py-2 text-sm">
-                                                        <span>{t("sharedVariationRow").replace("{move}", String(v.baseMoveCount + 1))}</span>
-                                                        <a href={`/shares/${v.slug}`} className="shrink-0 font-medium underline underline-offset-2">
-                                                            {t("sharedVariationOpen")}
-                                                        </a>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </section>
-                                    ) : null}
-                                </div>
+                            groups.length === 0 ? undefined : (
+                                <VariationList
+                                    groups={groups}
+                                    view={variationView}
+                                    hasReviewLines={reviewLines.some((l) => l.side === reviewSide)}
+                                    hasSharedVariations={sharedVariations.length > 0}
+                                    onToggleReview={() => updateVariationView((v) => ({ ...v, hideReview: !v.hideReview }))}
+                                    onTogglePeople={() => updateVariationView((v) => ({ ...v, hidePeople: !v.hidePeople }))}
+                                    onToggleItem={(key) => updateVariationView((v) => toggleHidden(v, key))}
+                                    onToggleExpanded={toggleExpanded}
+                                />
                             )
                         }
                         reviewContent={
@@ -699,6 +726,7 @@ export default function ShareGoBoard({
                         showTree={share.gameState.moves.length > 0}
                         collapsed={commentCollapsed}
                         onToggleComment={() => setCommentCollapsed((c) => !c)}
+                        more={foldedHere > 0 ? { count: foldedHere, onShow: () => toggleExpanded(visibleMoveCount) } : undefined}
                         onReserveBottom={setReservedBottom}
                     />
                 ) : null}
