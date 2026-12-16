@@ -44,7 +44,8 @@
   - `overview.json` after derive: players and ranks, win chance per move, move labels, point loss, accuracy by phase.
   - `moments.json` after patterns: the turning point and the costliest move of each phase.
   - `groups.json` after safety, `sente.json` after sente: those moments, each with an intro line.
-  - `summary.json` after summary: "how the game went", the habits to work on, what went well.
+  - `summary.json` after summary: "how the game went", what went well.
+    - The summary ends on how the game was decided, with no takeaway or habit: each key moment's note carries its lesson, and habits across games belong to the report card (Fad, 2026-12-16).
   - Written notes are added to their moments once the notes step has run.
   - Each moment gives the move, the better line, the line after the move played, and the points to mark or shade; the app replays the game's moves and draws the boards itself.
   - A part is written as soon as the steps behind it are done, so the review can fill in step by step. About 60 KB a side for a 145-move game.
@@ -54,7 +55,19 @@
   - Group safety stops playing out a spot once its answer is clear (`safety.decided`), and runs both sides at once.
   - Playout moves use a second engine with the human model as its main model: one network evaluation per move.
 - Written notes and the summary come from a local model through Ollama (`goreport/llm.py`, default `qwen3:14b`).
-  - Each note is checked against the engine's facts; a note that fails is left out.
+  - Each note is checked against the engine's facts, and a failed check goes back to the model for another try.
+    - Every point it names must be drawn, and every "N at X" must be the Nth move of a drawn line (`goreport/coach.py`).
+    - What it says about the board must be true (`goreport/claims.py`): whose stones, which move puts stones in atari,
+      captures, cuts, connects or starts a ladder (from each move's checked purposes), where on the board, and which
+      board a move is on.
+    - The lesson and the closing habit must be about something a move in this position does.
+    - A lesson that holds the whole explanation is moved to the text (if the text is short) and replaced by the
+      moment's own habit, rather than rejected, so the checks above still judge what the note says.
+    - Each failed try is logged with its reasons.
+    - When the opponent's last move was a big mistake (5+ points), the note has to say so first.
+  - A moment whose note still fails, or that the writer wasn't asked about, gets a short plain note built from the
+    same facts (`template_note`, author "plain note from the facts"), so every moment has a note; the writer tries
+    again on the next run.
 - Settings come from environment variables (`goreport/settings.py`); there is no config file.
 
 ## Container

@@ -181,16 +181,6 @@ function SideReview({ view }: { view: ReviewSideView }) {
             {view.labels ? <MoveLabels labels={view.labels} /> : null}
             <WinChanceChart values={view.winChance} />
             {view.summary ? <p className="text-sm leading-6">{view.summary}</p> : null}
-            {view.habits.length > 0 ? (
-                <section>
-                    <h3 className="text-sm font-semibold">{t("reviewHabits")}</h3>
-                    <ul className="list-disc pl-5 text-sm">
-                        {view.habits.map((habit) => (
-                            <li key={habit}>{habit}</li>
-                        ))}
-                    </ul>
-                </section>
-            ) : null}
             {view.wentWell.length > 0 ? (
                 <section>
                     <h3 className="text-sm font-semibold">{t("reviewWentWell")}</h3>

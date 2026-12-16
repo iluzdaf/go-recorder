@@ -97,7 +97,25 @@
   - Serves `POST /review` and `GET /health`.
 - `docker build --build-arg LLM_MODEL= -t review .`
   - Builds the container without the note model, as CI does.
+- `GOREPORT_DATA_DIR=<new folder>` on any of these
+  - Starts from no cached notes, so every note is written again.
 - See `docs/review-service.md` for status and the plan.
+
+## Full Review Locally (emulator)
+
+- Shares a game, approves its review and runs the review job, all on the Mac, against the Firestore emulator.
+- Needs Docker (Colima), the 1Password CLI (`dev:local` runs through `op run`, though its file holds no secrets),
+  KataGo and Ollama as for the review service, and `uv sync` in both `services/detection/` and `services/review/`
+  (a fresh worktree has neither `.venv`).
+- `pnpm services:start`, then `pnpm dev:local`.
+- Share a game from the local app (there is no SGF import yet; a game can also be posted to `/api/shares`).
+- Open `/admin`, unlock it with the local `OWNER_KEY` and approve the game.
+  - Locally `REVIEW_JOB_NAME` is unset, so the review waits as approved.
+- Run the job by hand from `services/review/`:
+  - `FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 GCP_PROJECT_ID=demo-go-recorder REVIEW_MODE=job GOREPORT_DATA_DIR=data-job uv run --env-file .env python -m app.job`
+  - It claims the approved review, uploads each part as it is written and ends it `done` (about 20 minutes for 145 moves on a Mac Studio).
+- Open the share page and watch the Review tab fill in.
+- `pnpm services:stop` when done; the emulator keeps no data.
 
 ## Preferred Agent Checks
 

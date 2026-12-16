@@ -124,6 +124,7 @@ def ensure_sente_notes(data: Path, game: dict[str, Any], rows: list[dict[str, An
             notes = {n["move_number"]: n for n in got}
         except Exception as e:  # noqa: BLE001
             print(f"  couldn't write sente explanations ({e}); showing the ones already cached")
-    return facts_by, notes
+    from .coach_writer import fill_missing
+    return facts_by, fill_missing(facts_by, notes)
 
 

@@ -180,7 +180,37 @@ def coach_facts(rows: list[dict[str, Any]], pats: dict, games_by_id: dict, mista
         fct = out[-1]
         fct["best_line_purposes"] = line_purposes(g, r["move_number"], me, fct["best_line"])
         fct["punish_line_purposes"] = line_purposes(g, r["move_number"], opp, fct["punish_line"], after_move=r["move"])
+        add_move_context(fct, g, by_key.get((r["game_id"], r["move_number"] - 1)))
     return out
+
+
+OPPONENT_SLIP = 5.0   # points: the opponent's last move lost this much, so the player had something to punish
+
+
+def add_move_context(fct: dict[str, Any], game: dict[str, Any], previous: dict[str, Any] | None) -> None:
+    """What the move played does on the board, the opponent's move just before it (and whether it was a big
+    mistake to punish), and where on the board the moves are, in words, so a note never has to guess them."""
+    from .claims import describe
+
+    played = play_line(board_from_moves(game, fct["move_number"]), fct["you"], [fct["your_move"]], limit=1)
+    p = line_purposes(game, fct["move_number"], fct["you"], played) if played else []
+    fct["your_move_purposes"] = p[0]["does"] if p else []
+    fct["your_move_captures"] = played[0]["captures"] if played else []
+    slip = bool(previous and not previous.get("is_me", False) and previous.get("point_loss", 0) >= OPPONENT_SLIP
+                and previous.get("move") and previous["move"].lower() != "pass")
+    fct["their_last_move"] = ({"move": previous["move"], "was_a_big_mistake": slip}
+                              if previous and previous.get("move") else None)
+    size = fct["size"]
+    points = [fct["your_move"], fct["best_move"]] + [m["move"] for m in fct["punish_line"][:1]]
+    fct["where"] = {v: describe(v, size) for v in points if v and COORD.fullmatch(v)}
+
+
+def board_from_moves(game: dict[str, Any], move_number: int):
+    """The sgfmill board before `move_number`."""
+    for k, (b, _) in enumerate(replay(game["board_size"], game["setup"], game["moves"])):
+        if k == move_number - 1:
+            return b.copy()
+    raise ValueError(f"no move {move_number}")
 
 
 def board_from_ascii(text: str, size: int):

@@ -21,7 +21,6 @@ export type ReviewSideView = {
     turningPoint: number | null;
     moments: ReviewMomentView[];
     summary: string | null;
-    habits: string[];
     wentWell: string[];
 };
 
@@ -116,9 +115,6 @@ export function readReviewSide(review: PublicReview, side: ReviewSide): ReviewSi
         turningPoint: asNumber(asObject(overview?.turning_point)?.move_number),
         moments,
         summary: summaryText(summary?.text),
-        habits: asArray(summary?.habits)
-            .map((h) => asString(asObject(h)?.habit))
-            .filter((h): h is string => h !== null),
         wentWell: asArray(summary?.went_well)
             .map(asString)
             .filter((w): w is string => w !== null),
