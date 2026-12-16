@@ -79,3 +79,14 @@ def test_wrong_sentences_can_be_dropped_when_the_rest_passes():
     assert drop_wrong_sentences(good + bad, FACTS) == good
     assert drop_wrong_sentences(good, FACTS) is None              # nothing to drop
     assert drop_wrong_sentences("The left side shifted back to you. It was close.", FACTS) is None   # too short left
+
+
+def test_each_part_of_a_sentence_keeps_its_own_direction_and_moves():
+    # from the comparison run: both were true but failed the first version of the checks
+    facts = {**FACTS, "story": {**FACTS["story"], "big_swings": FACTS["story"]["big_swings"] + [
+        {"moves": "75-100", "region": "center", "went": "their way", "size": "medium"}]}}
+    assert story_errors("The center went their way by move 100, and the upper right went your way around moves "
+                        "50 to 75.", facts) == []
+    assert story_errors("The game swung in the upper right around move 50, then in the top around move 100 when "
+                        "their group was lost.", FACTS) == []
+    assert story_errors("The game swung in the upper right around move 50 when their group was lost.", FACTS) != []

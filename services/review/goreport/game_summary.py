@@ -153,6 +153,7 @@ END_WORDS = re.compile(r"\b(end\w*|finish\w*|final\w*)\b", re.I)
 OPENING_WORDS = re.compile(r"\b(opening|early)\b", re.I)
 SEP = re.compile(r",? while |; |,? but |,? whereas |, and (?=they|your opponent|you\b)", re.I)
 TOLERANCE = 5   # moves either side of a swing's range
+PIECES = re.compile(r",? and |; |,? while |,? but |,? then |,? whereas ", re.I)   # smallest parts a claim is judged in
 
 
 def _area(name: str) -> str:
@@ -203,7 +204,7 @@ def story_errors(text: str, facts: dict[str, Any]) -> list[str]:
 
     lost = [(e, _swing_range(e)) for e in swings if e.get("what_happened")]
     for s in _sentences(text):
-        for part in re.split(r",? and |; |,? while |,? but ", s):
+        for part in PIECES.split(s):
             if not GROUP_LOST.search(part):
                 continue
             for rng in _ranges(part):
@@ -217,11 +218,13 @@ def story_errors(text: str, facts: dict[str, Any]) -> list[str]:
             if not areas:
                 continue
             side = _side(clause, you_played)
-            if SWING_VERB.search(clause):
-                way = "your way" if TO_YOU.search(clause) else "their way" if TO_THEM.search(clause) else None
-                for a in sorted(areas):
+            for piece in PIECES.split(clause):   # each piece's own areas and direction
+                if not SWING_VERB.search(piece):
+                    continue
+                way = "your way" if TO_YOU.search(piece) else "their way" if TO_THEM.search(piece) else None
+                for a in sorted({_area(x) for x in AREA.findall(piece)}):
                     if way and not any(e.get("region") == a and e.get("went") == way for e in swings):
-                        errs.append(f"'{clause.strip()}' says the {a} went {way}, but no swing there did")
+                        errs.append(f"'{piece.strip()}' says the {a} went {way}, but no swing there did")
             if side and HOLD.search(clause):
                 snap = story.get("at_the_end") if END_WORDS.search(s) else \
                     story.get("after_the_opening") if OPENING_WORDS.search(s) else None
