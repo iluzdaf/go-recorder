@@ -124,3 +124,13 @@ def test_writer_falls_back_to_the_plain_note_and_retries_it_later(tmp_path):
                  "at the stones near your last move first.", extra_marks=["D4"])
     again = write_notes([f], tmp_path / "n.json", lambda p: good, "model", log=lambda *a: None)
     assert again[0]["author"] == "model"
+
+
+def test_long_lesson_is_repaired_not_rejected():
+    from goreport.coach_writer import lesson_for, repair
+
+    f = _fact()
+    text = "word " * 40
+    fixed = repair({"lesson": text, "text": "short"}, f)
+    assert fixed["text"] == text and fixed["lesson"] == lesson_for(f) == "Look for a move that puts stones in atari"
+    assert repair({"lesson": "Short habit", "text": "x"}, f) == {"lesson": "Short habit", "text": "x"}

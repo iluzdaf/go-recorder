@@ -60,6 +60,9 @@
       captures, cuts, connects or starts a ladder (from each move's checked purposes), where on the board, and which
       board a move is on.
     - The lesson and the closing habit must be about something a move in this position does.
+    - A lesson that holds the whole explanation is moved to the text (if the text is short) and replaced by the
+      moment's own habit, rather than rejected, so the checks above still judge what the note says.
+    - Each failed try is logged with its reasons.
     - When the opponent's last move was a big mistake (5+ points), the note has to say so first.
   - A moment whose note still fails, or that the writer wasn't asked about, gets a short plain note built from the
     same facts (`template_note`, author "plain note from the facts"), so every moment has a note; the writer tries

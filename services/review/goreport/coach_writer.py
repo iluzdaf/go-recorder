@@ -193,7 +193,7 @@ def validate(note: dict[str, Any], fact: dict[str, Any]) -> list[str]:
     borrowed = grounded(note["lesson"], fact)
     if borrowed:
         errs.append("the lesson is about something no move here does (" + ", ".join(borrowed) +
-                    "): give the habit this position teaches")
+                    "): replace it with a different short habit, under 9 words, that this position teaches")
     last = fact.get("their_last_move") or {}
     if last.get("was_a_big_mistake") and not re.search(rf"\b{re.escape(last['move'])}\b", note["text"]):
         errs.append(f"the opponent's last move, {last['move']}, was a big mistake: say so first, and that the better "
@@ -217,14 +217,18 @@ def write_notes(facts: list[dict[str, Any]], notes_path: Path, runner: Callable[
                     and not (malformed(n, f) or validate(n, f)):
                 out.append({**n, "facts_hash": h})
                 continue
-            feedback, note = None, None
+            feedback, note, failed = None, None, []
             for _ in range(tries):
-                cand = runner(prompt_for(f, examples, feedback, rules))
+                cand = repair(runner(prompt_for(f, examples, feedback, rules)), f)
                 errs = malformed(cand, f) or validate(cand, f)
                 if not errs:
                     note = cand
                     break
                 feedback = "; ".join(errs)
+                failed.append(feedback)
+            if failed:
+                for i, why in enumerate(failed, 1):
+                    log(f"  move {f['move_number']} ({f['game_id']}): try {i} failed: {why}")
             if note is None:
                 plain = template_note(f)
                 if plain is None:
@@ -249,6 +253,21 @@ def write_notes(facts: list[dict[str, Any]], notes_path: Path, runner: Callable[
 
 
 LESSON_MAX_WORDS = 12
+
+
+def repair(note: Any, fact: dict[str, Any]) -> Any:
+    """Fix what a model often gets wrong in the shape alone, so the checks can judge what the note says: a lesson that
+    holds the whole explanation (moved to text when text is missing or short, then replaced by the moment's own
+    habit)."""
+    if not isinstance(note, dict) or not isinstance(note.get("lesson"), str):
+        return note
+    if len(note["lesson"].split()) <= LESSON_MAX_WORDS:
+        return note
+    out = dict(note)
+    if not isinstance(out.get("text"), str) or len(out["text"].split()) < 30:
+        out["text"] = out["lesson"]
+    out["lesson"] = lesson_for(fact)
+    return out
 POINT = re.compile(r"^[A-HJ-T](1[0-9]|[1-9])$")
 
 
@@ -295,9 +314,31 @@ LESSONS = {
     "connect": "Connect your stones before playing elsewhere",
 }
 DEFAULT_LESSON = "Look for the biggest move on the board"
+GROUP_SENTENCE = {
+    "left_weak": "Your group at {group} was weak.",
+    "missed_attack": "{opp}'s group at {group} was weak.",
+    "overcautious": "Your group at {group} was already safe.",
+}
 
 
-def _does(does: list[str], colour: str, you: str) -> tuple[str | None, str | None, list[str]]:
+def lesson_for(fact: dict[str, Any], kind: str | None = None) -> str:
+    """The habit a moment teaches, from what kind of moment it is or what the better move does."""
+    if kind is None:
+        purposes = {p["n"]: p for p in fact.get("best_line_purposes") or []}
+        kind = _does((purposes.get(1) or {}).get("does", []), fact["you"], fact["you"])[1]
+    return LESSONS.get(fact.get("moment_type") or "") or LESSONS.get(kind or "") or DEFAULT_LESSON
+
+
+def _nearest(pts: list[str], at: str | None) -> str:
+    """The point of `pts` closest to the move `at`: the stone a reader looks for next to the move."""
+    from .claims import COORD, _xy
+    if not at or not COORD.fullmatch(at):
+        return pts[0]
+    a = _xy(at)
+    return min(pts, key=lambda v: max(abs(_xy(v)[0] - a[0]), abs(_xy(v)[1] - a[1])))
+
+
+def _does(does: list[str], colour: str, you: str, at: str | None = None) -> tuple[str | None, str | None, list[str]]:
     """What a move does, in plain words, from its checked purposes: (phrase, kind, points the phrase names)."""
     from .claims import COORD
     mine = colour == you
@@ -308,11 +349,16 @@ def _does(does: list[str], colour: str, you: str) -> tuple[str | None, str | Non
     for d in does:
         if "down to 1 liberty" in d or "put on 1 liberty" in d:
             pts = COORD.findall(d)
-            return f"puts {_list(pts)} in atari", "atari", pts
+            if len(pts) == 1:
+                return f"puts {pts[0]} in atari", "atari", pts
+            near = _nearest(pts, at)
+            return f"puts the {_colour('W' if colour == 'B' else 'B')} stones at {near} in atari", "atari", [near]
     for d in does:
         if "sits between" in d and ":" in d:
-            pts = COORD.findall(d.split(":", 1)[1])
-            return f"cuts {_list(pts)} apart", "cut", pts
+            chains = [COORD.findall(c) for c in d.split(":", 1)[1].split(", ")]
+            firsts = [_nearest(c, at) for c in chains if c][:2]
+            if len(firsts) == 2:
+                return f"cuts {firsts[0]} off from {firsts[1]}", "cut", firsts
     for d in does:
         if "joins" in d and "previously separate" in d:
             return f"connects {'your' if mine else 'their'} stones", "connect", []
@@ -340,37 +386,48 @@ def template_note(fact: dict[str, Any]) -> dict[str, Any] | None:
     marks: list[str] = []
     out: list[str] = []
     last = fact.get("their_last_move") or {}
+    kind_of_moment = fact.get("moment_type") or ""
     if last.get("was_a_big_mistake"):
-        out.append(f"{_colour(opp)}'s last move at {last['move']} was a mistake, and this was the moment to punish it.")
+        if kind_of_moment == "answered":
+            out.append(f"{_colour(opp)}'s last move at {last['move']} was a mistake, but it didn't need an answer.")
+        else:
+            out.append(f"{_colour(opp)}'s last move at {last['move']} was a mistake, and this was the moment to "
+                       "punish it.")
         marks.append(last["move"])
+    group = (fact.get("weak_group") or {}).get("stones") or []
+    if group and kind_of_moment in GROUP_SENTENCE:
+        out.append(GROUP_SENTENCE[kind_of_moment].format(group=group[0], opp=_colour(opp)))
     purposes = {p["n"]: p for p in fact.get("best_line_purposes") or []}
-    best_phrase, kind, pts = _does((purposes.get(1) or {}).get("does", []), you, you)
+    best_phrase, kind, pts = _does((purposes.get(1) or {}).get("does", []), you, you, fact["best_move"])
     marks += pts
-    played_phrase, _, ppts = _does(fact.get("your_move_purposes") or [], you, you)
+    played_phrase, _, ppts = _does(fact.get("your_move_purposes") or [], you, you, fact["your_move"])
     if played_phrase:
         out.append(f"You played {fact['your_move']}, which {played_phrase}.")
         marks += ppts
     else:
         out.append(f"You played {fact['your_move']}.")
+    where = (fact.get("where") or {}).get(fact["best_move"])
     if best_phrase:
         out.append(f"The better move is 1 at {fact['best_move']}: it {best_phrase}.")
+    elif where:
+        on = "on" if where.endswith("side") else "in"
+        out.append(f"The better move is 1 at {fact['best_move']} {on} {where}, the bigger move here.")
     else:
         out.append(f"The better move is 1 at {fact['best_move']}, the bigger move here.")
     punish_len = 0
     if fact.get("punish_line"):
         first = fact["punish_line"][0]
         pp = {p["n"]: p for p in fact.get("punish_line_purposes") or []}
-        ph, _, qpts = _does((pp.get(1) or {}).get("does", []), first["color"], you)
+        ph, _, qpts = _does((pp.get(1) or {}).get("does", []), first["color"], you, first["move"])
         marks += qpts
         out.append(f"After {fact['your_move']}, {_colour(first['color'])} plays 1 at {first['move']} (second board)"
                    + (f", which {ph}." if ph else " and gets the next big point."))
         punish_len = 1
-    lesson = LESSONS.get(fact.get("moment_type") or "") or LESSONS.get(kind or "") or DEFAULT_LESSON
+    lesson = lesson_for(fact, kind)
     out.append(f"{lesson}.")
     text = " ".join(out)
     if len(text.split()) < 30:
         text += " Compare the two boards: the first shows the better move, the second what your move allowed."
-    group = (fact.get("weak_group") or {}).get("stones") or []
     note = {"lesson": lesson, "text": text, "best_len": 1, "punish_len": punish_len,
             "extra_marks": sorted(set(marks) - {fact["your_move"], fact["best_move"]}), "shade": False,
             "group_stones": group[:1]}
