@@ -230,5 +230,9 @@
     "variationsFromPeople": "Shared by people",
     "reviewLineBetter": "Move {move} · the better line",
     "reviewLineAfter": "Move {move} · what the move allows",
-    "reviewLineUntitled": "Key moment"
+    "reviewLineUntitled": "Key moment",
+    "moveNumber": "Move {move}",
+    "lineMoveBetter": "Better line · move {move}",
+    "lineMoveAfter": "What the move allows · move {move}",
+    "lineMoveShared": "Shared variation · move {move}"
 }
