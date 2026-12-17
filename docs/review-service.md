@@ -19,7 +19,13 @@
     (with the error), with its run time, `cost_usd` = run time × `REVIEW_COST_PER_HOUR_USD` (default 1.25), and
     `made_by`: the note writer (such as "qwen3:8b via Ollama") and each pipeline step's code hash and settings, taken
     from goreport's run manifests before the job's disk is thrown away.
-  - Each run starts from an empty disk, so a rerun redoes every step; only the stamps are kept.
+  - A rerun reuses the steps an earlier run of the same game did. Each review works in its own folder
+    (`<data>/job/<slug>`); after a run the folder (KataGo's analysis, each step's outputs and run manifests, the notes
+    cache, the estimated ranks) is saved gzipped in `reviews/<slug>/step_cache`, and the next run starts from it, so
+    goreport's pipeline only redoes steps whose code, settings or inputs changed.
+    - On the emulator, a 40-move game: first run 171 s; "Review again" from an empty disk with nothing changed 0 s;
+      with a new note writer only notes, summary and themes ran, 13 s. The saved folder was about 0.1 MB.
+    - A cache that can't be read is ignored (the run starts fresh), and a failed save only makes the next run slower.
   - Needs `GCP_PROJECT_ID` (and `FIRESTORE_DATABASE_ID` if not `(default)`); runs as a service account with Firestore
     access only (`roles/datastore.user`).
   - go-recorder caps a month's spend (`REVIEW_MONTHLY_CAP_USD`, default 10) by refusing approvals once the next review

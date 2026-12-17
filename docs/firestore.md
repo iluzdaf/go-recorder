@@ -19,6 +19,10 @@
   - `reviews/<slug>/runs/<run>`: that run's `status`, times, `run_seconds`, `cost_usd` (run time × the job's hourly
     price), `error`, `writer`, `made_by` (the note writer and each pipeline step's code hash and settings) and
     `parts.<B|W>.<overview|moments|groups|sente|summary>`: each review part as JSON text, written as the job goes.
+  - `reviews/<slug>/step_cache`: the review's working folder after its last run, gzipped tar in chunks under 1 MiB
+    (`0`, `1`, ...) and an `index` (`chunks`, `bytes`, `saved_at`), written last. The next run starts from it, so only
+    changed steps are redone (`docs/review-service.md`). It holds the game's moves and analysis, no player data beyond
+    what the review already stores.
   - A run's id is its approval time (`20261217T080000000Z`), so ids sort by time.
   - `status`: `approved` (waiting for the job), `running`, `done` or `failed`. A review whose latest run is waiting or
     running can't be approved again.

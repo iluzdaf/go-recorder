@@ -15,13 +15,21 @@ document's own status is the latest run's, which is what the job looks for. The 
 
 Parts are stored as JSON text under parts.<B|W>.<part>: Firestore can't hold an array directly inside an array.
 A review approved before runs existed has no latest_run: its one run lives on the review document itself.
+
+A run reuses the steps an earlier run of the same game already did. Each review works in its own folder
+(<data>/job/<slug>); after a run, that folder (KataGo's analysis, each step's outputs and run manifests, the notes
+cache) is saved gzipped in reviews/<slug>/step_cache, and the next run starts from it. goreport's pipeline then only
+redoes a step whose code, settings or inputs changed: a new note writer rewrites the notes and the summary, and
+KataGo's steps are kept. Losing the cache only makes the next run slower.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
+import tarfile
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -30,6 +38,8 @@ from typing import Any
 
 REVIEWS = "reviews"
 RUNS = "runs"
+STEP_CACHE = "step_cache"
+CHUNK_BYTES = 900_000   # under Firestore's 1 MiB per document
 SETTINGS = ("review_settings", "main")
 STALE_AFTER = timedelta(minutes=45)
 UPLOAD_EVERY_SECONDS = 5
@@ -175,6 +185,44 @@ def made_by(data: Path, game_ids: list[str]) -> dict[str, Any]:
     return {"writer": author(load()), "steps": steps}
 
 
+def pack_steps(work: Path) -> bytes:
+    """A review's folder as gzipped tar, without the uploaded SGF (the next run writes its own)."""
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for path in sorted(work.iterdir()):
+            if path.name != "uploads":
+                tar.add(path, arcname=path.name)
+    return buf.getvalue()
+
+
+def unpack_steps(blob: bytes, work: Path) -> None:
+    with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
+        tar.extractall(work, filter="data")
+
+
+def save_steps(ref, work: Path) -> int:
+    """Saves the review's folder for its next run, in chunks; the index document goes last, so a save that stops
+    halfway leaves the previous index pointing at chunks that no longer fit together, which restore then ignores."""
+    blob = pack_steps(work)
+    cache = ref.collection(STEP_CACHE)
+    chunks = [blob[i:i + CHUNK_BYTES] for i in range(0, len(blob), CHUNK_BYTES)] or [b""]
+    for i, chunk in enumerate(chunks):
+        cache.document(str(i)).set({"data": chunk})
+    cache.document("index").set({"chunks": len(chunks), "bytes": len(blob), "saved_at": now()})
+    return len(blob)
+
+
+def restore_steps(ref, work: Path) -> bool:
+    """Puts back what the review's last run saved; False when there is nothing (or nothing usable) to start from."""
+    cache = ref.collection(STEP_CACHE)
+    index = cache.document("index").get()
+    if not index.exists:
+        return False
+    blob = b"".join(cache.document(str(i)).get().get("data") for i in range(int(index.get("chunks"))))
+    unpack_steps(blob, work)
+    return True
+
+
 def run_one(ref) -> None:
     from goreport.cli import cmd_review
     from goreport.settings import load
@@ -186,23 +234,38 @@ def run_one(ref) -> None:
         run.update({"status": "failed", "error": "No game record was saved with the approval.", "finished_at": now()})
         return
     started = time.monotonic()
-    data = data_dir()
+    data = data_dir() / "job" / ref.id   # this review's own folder: only its parts get uploaded
+    shutil.rmtree(data, ignore_errors=True)
+    data.mkdir(parents=True)
+    try:
+        if restore_steps(ref, data):
+            print(f"review {ref.id}: starting from the steps its last run saved")
+    except Exception as e:   # a cache that can't be read only means redoing the steps
+        print(f"could not restore the last run's steps, starting fresh: {e}")
+        shutil.rmtree(data, ignore_errors=True)
+        data.mkdir(parents=True)
     review_dir = data / "review"
-    shutil.rmtree(review_dir, ignore_errors=True)   # only this game's parts get uploaded
     sgf = data / "uploads" / f"{ref.id}.sgf"
     sgf.parent.mkdir(parents=True, exist_ok=True)
     sgf.write_text(doc["sgf"])
+    cfg = load()
+    cfg["paths"]["data_dir"] = str(data)
 
     uploader = Uploader(run.parts_ref, review_dir)
     uploader.start()
     ids: list[str] = []
     try:
-        ids = cmd_review(load(), str(sgf), None, True) or []
+        ids = cmd_review(cfg, str(sgf), None, True) or []
         status, error = ("done", None) if ids else ("failed", "The game is too short to review.")
     except Exception as e:
         status, error = "failed", f"{type(e).__name__}: {e}"
     finally:
         uploader.stop()
+    if ids:
+        try:
+            print(f"review {ref.id}: saved {save_steps(ref, data) / 1e6:.1f} MB of steps for the next run")
+        except Exception as e:   # the review is done; the next run just redoes the steps
+            print(f"could not save the steps for the next run: {e}")
     seconds = time.monotonic() - started
     try:
         stamp = made_by(data, ids)

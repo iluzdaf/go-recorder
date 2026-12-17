@@ -230,6 +230,7 @@
   - Separate from the detection service: needs a GPU and runs for minutes in the background, while detection answers in seconds on a CPU.
   - Runs as a Cloud Run job (`REVIEW_MODE=job`, `app/job.py`): an approval starts an execution, which runs every approved review one after another and exits, so nothing is billed while idle.
   - Each review part is uploaded to the run's document (`reviews/<slug>/runs/<run>`) as soon as goreport writes it, so the shared page fills in step by step.
+  - A run saves its working folder in `reviews/<slug>/step_cache`, so "Review again" only redoes the steps whose code, settings or inputs changed.
   - A new backend boundary; the app only starts the job (Cloud Run Admin API) and reads Firestore.
 - The same image also serves `POST /review` and `GET /health` (FastAPI) for local runs and tests.
 - See `docs/review-service.md` for status, local development, CI and licences.
