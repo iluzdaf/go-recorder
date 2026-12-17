@@ -126,3 +126,12 @@ def test_the_prompt_has_the_facts_and_the_story_but_not_the_raw_data():
     assert "best_line_purposes" not in p and "X = Black" not in p
     assert "Story for this moment: what the move played did" in p
     assert "the opponent's group was weak" in prompt_for(dict(f, moment_type="missed_attack"))
+
+
+def test_facts_keep_story_order_with_their_words():
+    f = _fact()
+    cat = catalogue(f)
+    note, errs = assemble("[4] White gets the center. [1] It was far away. [2]", "x", cat, f)
+    assert errs == []
+    assert note["text"].index("You played H2") < note["text"].index("It was far away") \
+        < note["text"].index("The better move") < note["text"].index("After H2") < note["text"].index("White gets")

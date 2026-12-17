@@ -106,7 +106,11 @@ def _does(does: list[str], you: str, at: str, n: int = 2) -> tuple[str, list[str
     atari the next phrase is its own sentence, so the stones it names aren't read as also being in atari."""
     got: list[tuple[int, str, list[str]]] = []
     named: set[str] = set()
-    for pr, ph, pts in phrases(does, you, at):
+    found = phrases(does, you, at)
+    strong = any(pr <= 4 for pr, _, _ in found)
+    for pr, ph, pts in found:
+        if strong and pr > 4:
+            continue   # "presses against" says little next to a cut or an atari
         if pts and set(pts) <= named:
             continue
         if pr == 1 and "in atari" in ph and any("in a ladder" in p and set(q) == set(pts)
@@ -289,6 +293,23 @@ def _tokens(plan: str) -> list[tuple[str, Any]]:
     return out
 
 
+def _in_story_order(pieces: list[tuple[str, Any]]) -> list[tuple[str, Any]]:
+    """The facts in the order they are numbered (what came before, the move played, the better line, what the move
+    allowed, what changes), each with the words of its own that follow it, so the two boards' moves never get mixed
+    up. Words before the first fact stay first."""
+    head: list[tuple[str, Any]] = []
+    chunks: list[list[tuple[str, Any]]] = []
+    for kind, v in pieces:
+        if kind == "facts":
+            chunks.append([(kind, v)])
+        elif chunks:
+            chunks[-1].append((kind, v))
+        else:
+            head.append((kind, v))
+    chunks.sort(key=lambda c: min(c[0][1]))
+    return head + [p for c in chunks for p in c]
+
+
 def assemble(plan: str, lesson: str, cat: list[dict[str, Any]], fact: dict[str, Any]
              ) -> tuple[dict[str, Any] | None, list[str]]:
     """The note a plan stands for: each [n] replaced by fact n's sentence, the boards set from the facts used.
@@ -357,6 +378,7 @@ def assemble(plan: str, lesson: str, cat: list[dict[str, Any]], fact: dict[str, 
     if errs:
         return None, errs
 
+    pieces = _in_story_order(pieces)
     out = ""
     for i, (kind, v) in enumerate(pieces):
         if kind == "text":
