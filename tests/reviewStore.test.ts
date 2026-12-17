@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../lib/firestore", () => ({ getFirestore: vi.fn() }));
 
 import {
+    isOutdated,
     approvalWrites,
     chooseRun,
     LEGACY_RUN,
@@ -125,6 +126,7 @@ describe("review documents", () => {
                 run: LEGACY_RUN,
                 latest: true,
                 writer: null,
+                version: null,
                 status: "approved",
                 source_record_id: null,
                 decided_at: "2026-12-15T01:00:00.000Z",
@@ -170,5 +172,34 @@ describe("approving a review", () => {
         expect(run[0]).toBe(runIdFor(later));
         expect(Object.keys(review.runs ?? {}).sort()).toEqual([run[0], "20261217T080000000Z", LEGACY_RUN].sort());
         expect(legacy).toBeNull();
+    });
+});
+
+describe("reviews made by an older version", () => {
+    const decision = {
+        slug: "g",
+        run: "r1",
+        latest: true,
+        writer: "qwen3:8b via Ollama",
+        version: "aaa",
+        status: "done" as const,
+        source_record_id: null,
+        decided_at: "2026-12-17T08:00:00.000Z",
+        started_at: null,
+        finished_at: null,
+        cost_usd: null,
+    };
+    const current = { version: "bbb", writer: "qwen3:14b via Ollama" };
+
+    it("are latest runs that ended with another version, or none recorded", () => {
+        expect(isOutdated(decision, current)).toBe(true);
+        expect(isOutdated({ ...decision, version: null }, current)).toBe(true);
+        expect(isOutdated({ ...decision, version: "bbb" }, current)).toBe(false);
+        expect(isOutdated({ ...decision, latest: false }, current)).toBe(false);
+        expect(isOutdated({ ...decision, status: "running" }, current)).toBe(false);
+    });
+
+    it("aren't marked until the job has recorded its version", () => {
+        expect(isOutdated(decision, null)).toBe(false);
     });
 });

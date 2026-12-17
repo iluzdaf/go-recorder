@@ -126,6 +126,7 @@
 - Open Details → Variations and confirm the variations are grouped under "Move N" headings in move order, the review's lines first. Tap an eye button and confirm that line leaves the tree; reload and confirm it is still hidden; tap it again to bring it back.
 - On a game reviewed more than once, confirm Details → Review shows the latest run, and Details → Variations lists the earlier run's lines under each move after the latest ones ("From an earlier review" and its date), hidden; show one with its eye button and confirm it appears in the tree as a grey line, and reload to confirm it stays shown.
 - On `/admin`, confirm Recent reviews lists every run with its writer and cost, and that "Review again" on a finished review starts a new run.
+- After deploying a review job with a different note writer (or step code), and once it has run, confirm `/admin` lists the reviews made before under "Made by an older version", and that Review again on one removes it from that list.
 - On a reviewed game with shared variations, switch off "From the review" and confirm the blue and orange lines leave the tree while the key moment's title and comment stay; switch off "Shared by people" and confirm the grey lines leave it.
 - On a phone, confirm the cards don't cover the header button and the board can still be tapped around them.
 - Confirm captions, move labels, and controls match the task expectations.

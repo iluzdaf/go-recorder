@@ -25,6 +25,7 @@ KataGo's steps are kept. Losing the cache only makes the next run slower.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -41,6 +42,7 @@ RUNS = "runs"
 STEP_CACHE = "step_cache"
 CHUNK_BYTES = 900_000   # under Firestore's 1 MiB per document
 SETTINGS = ("review_settings", "main")
+PIPELINE = ("review_settings", "pipeline")   # the job's current version, for /admin's "newer version" marker
 STALE_AFTER = timedelta(minutes=45)
 UPLOAD_EVERY_SECONDS = 5
 
@@ -107,7 +109,7 @@ class Run:
     """One run of a review: its outcome goes to the run's own document and to its summary on the review document,
     whose status follows the latest run. A review from before runs existed is its own (only) run."""
 
-    SUMMARY = ("status", "decided_at", "started_at", "finished_at", "cost_usd", "writer")
+    SUMMARY = ("status", "decided_at", "started_at", "finished_at", "cost_usd", "writer", "version")
 
     def __init__(self, ref, run_id: str | None):
         self.ref, self.id = ref, run_id
@@ -223,6 +225,24 @@ def restore_steps(ref, work: Path) -> bool:
     return True
 
 
+def pipeline_version(cfg) -> dict[str, Any]:
+    """What this job would make a review with: the note writer and each step's code hash and settings, and one short
+    hash of them all. A run records the hash; /admin marks a review whose latest run has another one."""
+    from goreport.llm import author
+    from goreport.pipeline import Ctx, goreport_steps, produced_by
+    from goreport.settings import ROOT
+
+    ctx = Ctx(cfg, ROOT, [], write_notes=True)
+    steps = {step.name: produced_by(ctx, step) for step in goreport_steps()}
+    writer = author(cfg)
+    digest = hashlib.sha256(json.dumps({"writer": writer, "steps": steps}, sort_keys=True, default=str).encode())
+    return {"version": digest.hexdigest()[:12], "writer": writer, "steps": steps}
+
+
+def record_pipeline(db, current: dict[str, Any]) -> None:
+    db.collection(PIPELINE[0]).document(PIPELINE[1]).set({**current, "updated_at": now()})
+
+
 def run_one(ref) -> None:
     from goreport.cli import cmd_review
     from goreport.settings import load
@@ -249,6 +269,11 @@ def run_one(ref) -> None:
     sgf.parent.mkdir(parents=True, exist_ok=True)
     sgf.write_text(doc["sgf"])
     cfg = load()
+    try:
+        version = pipeline_version(cfg)["version"]
+    except Exception as e:   # a missing version only means /admin can't tell whether it is current
+        print(f"could not work out the pipeline version: {e}")
+        version = None
     cfg["paths"]["data_dir"] = str(data)
 
     uploader = Uploader(run.parts_ref, review_dir)
@@ -274,7 +299,7 @@ def run_one(ref) -> None:
         stamp = {}
     run.update({"status": status, "error": error, "finished_at": now(), "run_seconds": round(seconds),
                 "cost_usd": round(seconds * cost_per_second(), 4), "made_by": stamp,
-                "writer": stamp.get("writer")})
+                "writer": stamp.get("writer"), "version": version})
     print(f"review {ref.id}: {status} in {seconds:.0f}s" + (f" ({error})" if error else ""))
 
 
@@ -284,6 +309,11 @@ def main() -> None:
     db = firestore.Client(project=os.environ.get("GCP_PROJECT_ID") or None,
                           database=os.environ.get("FIRESTORE_DATABASE_ID", "(default)"))
     fail_stale(db)
+    try:
+        from goreport.settings import load
+        record_pipeline(db, pipeline_version(load()))
+    except Exception as e:
+        print(f"could not record the pipeline version: {e}")
     while not paused(db):
         ref = claim_next(db)
         if ref is None:

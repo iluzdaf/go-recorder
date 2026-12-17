@@ -13,13 +13,20 @@ const STATUS_LABEL: Record<ReviewStatus, MessageKey> = {
     failed: "adminStatusFailed",
 };
 
-// The latest runs of reviews, newest first. A review's latest run, once it has ended, can be run again: the new run
-// is kept next to the earlier ones.
+// Runs of reviews, newest first: the recent ones, or the reviews a newer version of the review job would change. A
+// review's latest run, once it has ended, can be run again: the new run is kept next to the earlier ones.
 export default function RecentReviewsList({
+    title,
+    intro,
     reviews,
+    outdated = new Set(),
     approveBlocked = false,
 }: {
+    title: MessageKey;
+    intro: MessageKey;
     reviews: ReviewDecision[];
+    /** Slugs of reviews made by an older version of the review job, marked in the list. */
+    outdated?: Set<string>;
     approveBlocked?: boolean;
 }) {
     const { approve, pendingSlug, error } = useApproveReview();
@@ -30,8 +37,8 @@ export default function RecentReviewsList({
 
     return (
         <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold">{t("adminRecentReviews")}</h2>
-            <p className="text-sm text-zinc-700 dark:text-zinc-300">{t("adminRecentReviewsIntro")}</p>
+            <h2 className="text-sm font-semibold">{t(title)}</h2>
+            <p className="text-sm text-zinc-700 dark:text-zinc-300">{t(intro)}</p>
             {error ? (
                 <p role="alert" className="text-sm text-red-700 dark:text-red-400">
                     {error}
@@ -52,6 +59,9 @@ export default function RecentReviewsList({
                             <span className="text-zinc-600 dark:text-zinc-400">
                                 ${review.cost_usd.toFixed(2)}
                             </span>
+                        ) : null}
+                        {review.latest && outdated.has(review.slug) ? (
+                            <span className="text-amber-700 dark:text-amber-400">{t("adminNewerVersion")}</span>
                         ) : null}
                         {review.latest && (review.status === "done" || review.status === "failed") ? (
                             <button

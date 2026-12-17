@@ -33,6 +33,7 @@ function decision(overrides: Partial<ReviewDecision> & { slug: string }): Review
         run: "r1",
         latest: true,
         writer: null,
+        version: null,
         status: "approved",
         source_record_id: null,
         decided_at: "2026-12-15T01:00:00.000Z",

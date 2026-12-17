@@ -26,6 +26,9 @@
     - On the emulator, a 40-move game: first run 171 s; "Review again" from an empty disk with nothing changed 0 s;
       with a new note writer only notes, summary and themes ran, 13 s. The saved folder was about 0.1 MB.
     - A cache that can't be read is ignored (the run starts fresh), and a failed save only makes the next run slower.
+  - Each time it starts, the job records its current version (`review_settings/pipeline`: a hash of the note writer
+    and every step's code and settings), and each run stores the version it was made with, so `/admin` can list the
+    reviews a rerun would change.
   - Needs `GCP_PROJECT_ID` (and `FIRESTORE_DATABASE_ID` if not `(default)`); runs as a service account with Firestore
     access only (`roles/datastore.user`).
   - go-recorder caps a month's spend (`REVIEW_MONTHLY_CAP_USD`, default 10) by refusing approvals once the next review

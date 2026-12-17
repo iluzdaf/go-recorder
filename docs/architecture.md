@@ -42,6 +42,10 @@
   - This month's spend against the cap, the pause switch, and the recent review runs with their status, note writer
     and cost. A review whose latest run has ended has "Review again", which starts a new run and keeps the earlier
     ones.
+  - "Made by an older version" lists every review whose latest run was made by a different version of the review job
+    than the one it last recorded (`review_settings/pipeline`), and Recent reviews marks them "Newer version
+    available". Nothing reruns by itself. A run from before versions were recorded counts as older; nothing is marked
+    until the job has run once with this code.
   - Off (404) unless `OWNER_KEY` is set; shows only an owner-key form until the device is unlocked.
   - Not indexed by search engines.
 - `/api/admin/session`

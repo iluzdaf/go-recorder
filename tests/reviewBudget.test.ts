@@ -11,6 +11,7 @@ function review(overrides: Partial<ReviewDecision>): ReviewDecision {
         run: "r1",
         latest: true,
         writer: null,
+        version: null,
         status: "done",
         source_record_id: null,
         decided_at: "2026-12-10T00:00:00.000Z",

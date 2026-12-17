@@ -14,7 +14,7 @@
   approval, the first or a "Review again", is a run of the review, and every run is kept:
   - `reviews/<slug>`: `sgf` (the game, saved at approval), `source_record_id`, `decided_at` (the latest approval),
     `latest_run`, `runs.<run>` (a summary of each run: `status`, `decided_at`, `started_at`, `finished_at`,
-    `cost_usd`, `writer`), `status` (the latest run's: the job looks for `approved` here), and `lines_run`: the run
+    `cost_usd`, `writer`, `version`), `status` (the latest run's: the job looks for `approved` here), and `lines_run`: the run
     whose lines are saved as shared variations of the game.
   - `reviews/<slug>/runs/<run>`: that run's `status`, times, `run_seconds`, `cost_usd` (run time × the job's hourly
     price), `error`, `writer`, `made_by` (the note writer and each pipeline step's code hash and settings) and
@@ -30,6 +30,9 @@
     with the fields above on it. A "Review again" copies it to `runs/legacy` before starting the new run.
   - The monthly spend adds up every run's cost, so a rerun no longer replaces the earlier run's cost.
 - `review_settings/main` holds the pause switch (`paused`).
+- `review_settings/pipeline` is written by the review job each time it starts: `version` (a 12-character hash of the
+  note writer and every step's code hash and settings), `writer`, `steps` and `updated_at`. Each run stores the
+  `version` it was made with, and `/admin` compares the two.
 - Shares are immutable: `insertShare` uses `create`, which fails rather than overwrite an existing slug. The one change made later is `replaced` on a review line.
 - Only the server talks to Firestore (`app/api/shares`, the share page, its preview image). The browser never does, so no security rules open the database to clients.
 

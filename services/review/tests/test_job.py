@@ -251,3 +251,20 @@ def test_a_rerun_keeps_the_rank_estimated_before(tmp_path):
     other = {"game_id": "g-b", "moves": [{"gtp": "Q16"}], "me": {"color": "B", "rank": None, "name": None}}
     cli.reuse_estimate(cfg, other)
     assert other["me"]["rank"] is None
+
+
+def test_the_pipeline_version_changes_with_the_writer_and_is_recorded_on_the_run(tmp_path, monkeypatch):
+    from goreport.settings import load
+
+    cfg = load()
+    first = job.pipeline_version(cfg)
+    assert len(first["version"]) == 12 and "notes" in first["steps"]
+    assert job.pipeline_version(load())["version"] == first["version"]
+    cfg["llm"]["model"] = "some-other-model"
+    assert job.pipeline_version(cfg)["version"] != first["version"]
+
+    store, ref = _run_store(tmp_path, monkeypatch)
+    monkeypatch.setattr("goreport.cli.cmd_review", lambda *a: ["g-b"])
+    job.run_one(ref)
+    assert store["a1b2c3d4/runs/r2"]["version"] == first["version"]
+    assert store["a1b2c3d4"]["runs"]["r2"]["version"] == first["version"]

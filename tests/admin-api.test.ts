@@ -109,6 +109,7 @@ function runningReview(startedMinutesAgo: number) {
         run: "r1",
         latest: true,
         writer: null,
+        version: null,
         status: "running",
         source_record_id: null,
         decided_at: new Date(now - 60 * 60 * 1000).toISOString(),

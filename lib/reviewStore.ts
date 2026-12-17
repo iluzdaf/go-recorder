@@ -18,6 +18,8 @@ import { getFirestore } from "./firestore";
 //   (LEGACY_RUN). A "Review again" copies it to runs/legacy first, so nothing is lost.
 export const REVIEWS_COLLECTION = "reviews";
 export const REVIEW_SETTINGS = { collection: "review_settings", doc: "main" } as const;
+/** Written by the review job each time it starts: what it would make a review with now. */
+export const REVIEW_PIPELINE = { collection: "review_settings", doc: "pipeline" } as const;
 
 export type ReviewStatus = "approved" | "running" | "done" | "failed";
 export type ReviewSide = "B" | "W";
@@ -40,6 +42,8 @@ export type ReviewDecision = {
     /** Whether this is the review's latest run. */
     latest: boolean;
     writer: string | null;
+    /** A hash of the writer and every step's code and settings when the run was made; null before it was recorded. */
+    version: string | null;
     status: ReviewStatus;
     source_record_id: string | null;
     decided_at: string;
@@ -77,6 +81,7 @@ type StoredRunSummary = {
     finished_at?: Timestamp | null;
     cost_usd?: number | null;
     writer?: string | null;
+    version?: string | null;
 };
 
 type StoredRun = StoredRunSummary & {
@@ -118,6 +123,7 @@ const DECISION_FIELDS = [
     "finished_at",
     "cost_usd",
     "writer",
+    "version",
     "latest_run",
     "runs",
 ] as const;
@@ -147,6 +153,7 @@ function summaryOf(run: Partial<StoredRunSummary>): StoredRunSummary {
         finished_at: run.finished_at ?? null,
         cost_usd: run.cost_usd ?? null,
         writer: run.writer ?? null,
+        version: run.version ?? null,
     };
 }
 
@@ -247,6 +254,7 @@ export function storedToDecisions(doc: Partial<StoredReview>): ReviewDecision[] 
         run: id,
         latest: id === latest,
         writer: run.writer ?? null,
+        version: run.version ?? null,
         status: run.status,
         source_record_id: doc.source_record_id ?? null,
         decided_at: iso(run.decided_at) ?? new Date(0).toISOString(),
@@ -345,6 +353,28 @@ export async function findPublicReview(slug: string, wantedRun?: string | null):
     const runSnapshot = await ref.collection(RUNS_COLLECTION).doc(runId).get();
     const run = runSnapshot.exists ? (runSnapshot.data() as StoredRun) : { ...doc.runs?.[runId] };
     return storedToPublicReview(doc, runId, run);
+}
+
+export type PipelineVersion = { version: string; writer: string | null };
+
+/** The review job's current version, or null until the job has run once since it started recording it. */
+export async function getPipelineVersion(): Promise<PipelineVersion | null> {
+    const snapshot = await getFirestore().collection(REVIEW_PIPELINE.collection).doc(REVIEW_PIPELINE.doc).get();
+    const version = snapshot.exists ? snapshot.get("version") : null;
+    if (typeof version !== "string") return null;
+    const writer = snapshot.get("writer");
+    return { version, writer: typeof writer === "string" ? writer : null };
+}
+
+/** Whether a review's latest run was made by an older version than the job's current one, so a rerun would change
+ * it. Only a run that has ended counts; a run with no recorded version predates versions and counts as older. */
+export function isOutdated(decision: ReviewDecision, current: PipelineVersion | null) {
+    return (
+        current !== null &&
+        decision.latest &&
+        (decision.status === "done" || decision.status === "failed") &&
+        decision.version !== current.version
+    );
 }
 
 export async function getReviewsPaused(): Promise<boolean> {
