@@ -4,12 +4,16 @@
 
 - Reviews shared games: win-chance chart, move labels, accuracy, key moments, groups left weak, sente and gote, and short written notes.
 - Lives in `services/review/` as a Python package, `goreport`.
-- A FastAPI service (`services/review/app/`), built as one container image for Cloud Run with an L4 GPU; not deployed yet.
+- A FastAPI service (`services/review/app/`), built as one container image for Cloud Run with an L4 GPU.
   - `GET /health`: 200 when KataGo's files are in place, else 503 naming what is missing.
   - `POST /review` with `{"sgf": "...", "side": "B" | "W" | null, "notes": true}`: reviews both players (or one side)
     and returns each side's parts. Needs `X-API-Key` when `REVIEW_API_KEY` is set, like the detection service.
   - One review at a time per instance; a review takes minutes and the caller waits. Used for local runs and tests.
-- In production the same image runs as a Cloud Run job, `REVIEW_MODE=job` (`app/job.py`):
+- In production the same image runs as a Cloud Run job, `go-review`, `REVIEW_MODE=job` (`app/job.py`):
+  - Deployed by `.github/workflows/deploy-review.yml` on every push to `main` that touches `services/review/`, or by
+    hand from the Actions tab: tests, then a Cloud Build of the image (about 15 minutes), then `gcloud run jobs
+    update go-review --image`. Only the image changes. Until it finishes, the job runs the previous code, so a review
+    approved in that window can be handled by the old job.
   - The owner approves a game on go-recorder's `/admin`; that saves the game's SGF in Firestore (`reviews/<slug>`,
     status `approved`) as a new run of its review and starts an execution of the job unless one is already running.
     "Review again" on `/admin` starts another run of a game reviewed before; earlier runs are kept (`docs/firestore.md`).

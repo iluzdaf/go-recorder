@@ -3,7 +3,7 @@
 - Turns a shared Go game into a review: KataGo analysis, move labels, key moments, group safety, sente and gote, and short written notes.
 - The engine is `goreport`, a step pipeline (analyze, derive, deep, patterns, safety, sente, notes, summary, themes).
 - The review comes out as small data files for the app, one per part (`goreport/review_parts.py`); the app draws the boards and charts.
-- Runs as a FastAPI service (`app/`): `POST /review` and `GET /health`. Not deployed yet. See `docs/review-service.md`.
+- Runs as a FastAPI service (`app/`): `POST /review` and `GET /health`. In production it runs as the `go-review` Cloud Run job, deployed from `main` by `.github/workflows/deploy-review.yml`. See `docs/review-service.md`.
 
 ## Local Development
 
