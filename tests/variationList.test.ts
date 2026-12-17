@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { Move } from "../components/types";
-import type { ReviewLineLink, SharedVariation } from "../lib/sharedVariations";
+import type { EarlierReviewLine, ReviewLineLink, SharedVariation } from "../lib/sharedVariations";
 import {
     DEFAULT_VARIATION_VIEW,
     SHARED_PER_MOVE,
+    earlierKey,
+    earlierLinesInTree,
     foldedAt,
     readVariationView,
     reviewLineKey,
@@ -104,6 +106,34 @@ describe("variationGroups", () => {
     });
 });
 
+describe("earlier review runs' lines", () => {
+    const earlier: EarlierReviewLine[] = [
+        { ...shared("e1", 4, 1), side: "B", moveNumber: 5, kind: "better", title: "Old note", run: "2026-12-01T00:00:00.000Z" },
+        { ...shared("e2", 7, 1), side: "W", moveNumber: 8, kind: "better", title: null, run: "2026-12-01T00:00:00.000Z" },
+    ];
+
+    it("are listed after the latest run's lines, hidden until shown", () => {
+        const groups = variationGroups({ reviewLines: lines, earlierReviewLines: earlier, sharedVariations: [], side: "B", view: DEFAULT_VARIATION_VIEW });
+        expect(groups[0].items.map((i) => [i.source, i.slug, i.hidden])).toEqual([
+            ["review", "rb", false],
+            ["review", "ra", false],
+            ["earlier", "e1", true],
+        ]);
+        expect(earlierLinesInTree(earlier, DEFAULT_VARIATION_VIEW, "B")).toEqual([]);
+    });
+
+    it("go in the tree once shown, for their own player, and leave with the review switch", () => {
+        const view = toggleHidden(DEFAULT_VARIATION_VIEW, earlierKey("e1"));
+        expect(view.shown).toEqual([earlierKey("e1")]);
+        expect(earlierLinesInTree(earlier, view, "B").map((v) => v.slug)).toEqual(["e1"]);
+        expect(earlierLinesInTree(earlier, view, "W")).toEqual([]);
+        expect(earlierLinesInTree(earlier, { ...view, hideReview: true }, "B")).toEqual([]);
+        expect(toggleHidden(view, earlierKey("e1")).shown).toEqual([]);
+        const groups = variationGroups({ reviewLines: [], earlierReviewLines: earlier, sharedVariations: [], side: "B", view });
+        expect(groups[0].items[0]).toMatchObject({ source: "earlier", hidden: false, title: "Old note" });
+    });
+});
+
 describe("variation view storage", () => {
     function memory() {
         const data = new Map<string, string>();
@@ -130,7 +160,7 @@ describe("variation view storage", () => {
         storage.setItem("go-recorder:variation-view:g", "{not json");
         expect(readVariationView(storage, "g")).toEqual(DEFAULT_VARIATION_VIEW);
         storage.setItem("go-recorder:variation-view:g", JSON.stringify({ hidden: ["x", 3] }));
-        expect(readVariationView(storage, "g")).toEqual({ hideReview: false, hidePeople: false, hidden: ["x"] });
+        expect(readVariationView(storage, "g")).toEqual({ hideReview: false, hidePeople: false, hidden: ["x"], shown: [] });
         expect(readVariationView(null, "g")).toEqual(DEFAULT_VARIATION_VIEW);
     });
 

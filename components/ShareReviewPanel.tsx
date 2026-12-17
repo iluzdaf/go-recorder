@@ -4,15 +4,14 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { t } from "../lib/i18n";
-import type { PublicReview, PublicReviewRun, ReviewSide } from "../lib/reviewStore";
+import type { PublicReview, ReviewSide } from "../lib/reviewStore";
 import SegmentedControl from "./SegmentedControl";
 import { isReviewInProgress, readReviewSide, reviewProgress, type ReviewSideView } from "../lib/shareReviewView";
 
 const POLL_MS = 15_000;
 
-// The shared game's review (the latest run, or the run picked), fetched again every few seconds while it is still
-// being written.
-export function useShareReview(slug: string, run: string | null = null) {
+// The shared game's review (its latest run), fetched again every few seconds while it is still being written.
+export function useShareReview(slug: string) {
     const [review, setReview] = useState<PublicReview | null>(null);
     const [loaded, setLoaded] = useState(false);
 
@@ -22,8 +21,7 @@ export function useShareReview(slug: string, run: string | null = null) {
 
         async function load() {
             try {
-                const query = run ? `?run=${encodeURIComponent(run)}` : "";
-                const response = await fetch(`/api/shares/${slug}/review${query}`, { cache: "no-store" });
+                const response = await fetch(`/api/shares/${slug}/review`, { cache: "no-store" });
                 const next = response.ok ? ((await response.json()) as PublicReview) : null;
 
                 if (cancelled) return;
@@ -45,7 +43,7 @@ export function useShareReview(slug: string, run: string | null = null) {
             cancelled = true;
             window.clearTimeout(timer);
         };
-    }, [slug, run]);
+    }, [slug]);
 
     return { review, loaded };
 }
@@ -197,42 +195,6 @@ function SideReview({ view }: { view: ReviewSideView }) {
     );
 }
 
-function runLabel(run: PublicReviewRun, latest: boolean) {
-    const date = new Date(run.finishedAt ?? run.decidedAt).toLocaleString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-    });
-    return [date, run.writer?.replace(/ via Ollama$/, ""), latest ? t("reviewRunLatest") : null]
-        .filter(Boolean)
-        .join(" · ");
-}
-
-// Which run of the review is shown, when there is more than one: the latest unless another is picked.
-function RunPicker({ review, onRunChange }: { review: PublicReview; onRunChange: (run: string | null) => void }) {
-    if (review.runs.length < 2) return null;
-    const latest = review.runs[0]?.id;
-
-    return (
-        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-            <span>{t("reviewRun")}</span>
-            <select
-                value={review.run}
-                onChange={(event) => onRunChange(event.target.value === latest ? null : event.target.value)}
-                className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 text-zinc-950 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
-            >
-                {review.runs.map((run) => (
-                    <option key={run.id} value={run.id}>
-                        {runLabel(run, run.id === latest)}
-                    </option>
-                ))}
-            </select>
-        </label>
-    );
-}
-
 function sideLabel(side: ReviewSide, name: string | null) {
     const color = side === "B" ? t("reviewBlack") : t("reviewWhite");
     return name ? `${name} (${color})` : color;
@@ -245,7 +207,6 @@ export default function ShareReviewPanel({
     whitePlayerName,
     side: sideProp,
     onSideChange,
-    onRunChange,
 }: {
     review: PublicReview | null;
     loaded: boolean;
@@ -254,8 +215,6 @@ export default function ShareReviewPanel({
     /** The player shown; the board's key moments follow it. Without it, the panel keeps its own. */
     side?: ReviewSide;
     onSideChange?: (side: ReviewSide) => void;
-    /** Picks the run shown; null for the latest. Without it, there is no run picker. */
-    onRunChange?: (run: string | null) => void;
 }) {
     const [ownSide, setOwnSide] = useState<ReviewSide>("B");
     const side = sideProp ?? ownSide;
@@ -271,7 +230,6 @@ export default function ShareReviewPanel({
 
     return (
         <section aria-label={t("reviewTitle")} className="flex flex-col gap-3 text-zinc-950 dark:text-white">
-            {onRunChange ? <RunPicker review={review} onRunChange={onRunChange} /> : null}
             <ReviewStatus review={review} />
             <SegmentedControl<ReviewSide>
                 ariaLabel={t("reviewPlayer")}

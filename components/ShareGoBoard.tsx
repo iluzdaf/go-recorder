@@ -45,8 +45,9 @@ import ShareBoardActionBar from "./ShareBoardActionBar";
 import SgfSharePanel from "./SgfSharePanel";
 import ShareReviewPanel, { useShareReview } from "./ShareReviewPanel";
 import ReviewTreeOverlay from "./ReviewTreeOverlay";
-import type { ReviewLineLink, SharedVariation } from "../lib/sharedVariations";
+import type { EarlierReviewLine, ReviewLineLink, SharedVariation } from "../lib/sharedVariations";
 import {
+    earlierLinesInTree,
     foldedAt,
     readVariationView,
     sharedVariationsInTree,
@@ -159,21 +160,29 @@ export function CapturedVariationMoveCaption({
 }
 
 // Variations people shared from this game, shown as grey branches of its tree. A failed lookup shows none.
+type VariationsResponse = {
+    variations?: SharedVariation[];
+    reviewLines?: ReviewLineLink[];
+    earlierReviewLines?: EarlierReviewLine[];
+};
+
 function useSharedVariations(slug: string) {
-    const [variations, setVariations] = useState<{ variations: SharedVariation[]; reviewLines: ReviewLineLink[] }>({
+    const [variations, setVariations] = useState<Required<VariationsResponse>>({
         variations: [],
         reviewLines: [],
+        earlierReviewLines: [],
     });
 
     useEffect(() => {
         let cancelled = false;
         fetch(`/api/shares/${slug}/variations`, { cache: "no-store" })
             .then((response) => (response.ok ? response.json() : {}))
-            .then((body: { variations?: SharedVariation[]; reviewLines?: ReviewLineLink[] }) => {
+            .then((body: VariationsResponse) => {
                 if (cancelled) return;
                 setVariations({
                     variations: Array.isArray(body.variations) ? body.variations : [],
                     reviewLines: Array.isArray(body.reviewLines) ? body.reviewLines : [],
+                    earlierReviewLines: Array.isArray(body.earlierReviewLines) ? body.earlierReviewLines : [],
                 });
             })
             .catch(() => {});
@@ -277,10 +286,8 @@ export default function ShareGoBoard({
         share.gameState.moves.length
     );
     const [boardReady, setBoardReady] = useState(false);
-    // the review run shown: null for the latest
-    const [reviewRun, setReviewRun] = useState<string | null>(null);
-    const { review, loaded: reviewLoaded } = useShareReview(share.slug, reviewRun);
-    const { variations: sharedVariations, reviewLines } = useSharedVariations(share.slug);
+    const { review, loaded: reviewLoaded } = useShareReview(share.slug);
+    const { variations: sharedVariations, reviewLines, earlierReviewLines } = useSharedVariations(share.slug);
     const [reviewSide, setReviewSide] = useState<ReviewSide>("B");
     const [variationView, updateVariationView] = useVariationView(share.slug);
     // moves where the viewer asked for every shared variation in the tree, not only the newest few
@@ -295,13 +302,25 @@ export default function ShareGoBoard({
             }),
         []
     );
+    // shared variations, plus any earlier review run's line the viewer showed, drawn the same way
     const treeVariations = useMemo(
-        () => sharedVariationsInTree(sharedVariations, variationView, expandedMoves),
-        [sharedVariations, variationView, expandedMoves]
+        () => [
+            ...sharedVariationsInTree(sharedVariations, variationView, expandedMoves),
+            ...earlierLinesInTree(earlierReviewLines, variationView, reviewSide),
+        ],
+        [sharedVariations, earlierReviewLines, variationView, expandedMoves, reviewSide]
     );
     const groups = useMemo(
-        () => variationGroups({ reviewLines, sharedVariations, side: reviewSide, view: variationView, expandedMoves }),
-        [reviewLines, sharedVariations, reviewSide, variationView, expandedMoves]
+        () =>
+            variationGroups({
+                reviewLines,
+                earlierReviewLines,
+                sharedVariations,
+                side: reviewSide,
+                view: variationView,
+                expandedMoves,
+            }),
+        [reviewLines, earlierReviewLines, sharedVariations, reviewSide, variationView, expandedMoves]
     );
     // The review variation move shown, with the tree it belongs to; none on the game itself (then
     // visibleMoveCount says where)
@@ -686,7 +705,7 @@ export default function ShareGoBoard({
                                 <VariationList
                                     groups={groups}
                                     view={variationView}
-                                    hasReviewLines={reviewLines.some((l) => l.side === reviewSide)}
+                                    hasReviewLines={[...reviewLines, ...earlierReviewLines].some((l) => l.side === reviewSide)}
                                     hasSharedVariations={sharedVariations.length > 0}
                                     onToggleReview={() => updateVariationView((v) => ({ ...v, hideReview: !v.hideReview }))}
                                     onTogglePeople={() => updateVariationView((v) => ({ ...v, hidePeople: !v.hidePeople }))}
@@ -704,7 +723,6 @@ export default function ShareGoBoard({
                                     whitePlayerName={share.whitePlayerName}
                                     side={reviewSide}
                                     onSideChange={setReviewSide}
-                                    onRunChange={setReviewRun}
                                 />
                             )
                         }
