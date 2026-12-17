@@ -55,7 +55,10 @@
   - Both sides share one KataGo search; each side only adds a policy-only pass at its own rank.
   - Group safety stops playing out a spot once its answer is clear (`safety.decided`), and runs both sides at once.
   - Playout moves use a second engine with the human model as its main model: one network evaluation per move.
-- Written notes and the summary come from a local model through Ollama (`goreport/llm.py`, default `qwen3:14b`).
+- Written notes and the summary come from a local model through Ollama (`goreport/llm.py`, default `qwen3:8b`).
+  - Since the code writes the facts, the model only picks and orders them. On 5 games (35 notes, 3 runs each),
+    qwen3:8b had as many final notes pass as qwen3:14b or more, in about 60% of the time; qwen3:32b was no better
+    and twice as slow, and qwen3:4b fell back to plain notes more often (Dec 2026).
   - The code owns a note's facts (`goreport/note_facts.py`): every point and every claim about a move is a numbered
     sentence the code writes from the checked facts, such as "The better move is 1 at H15 on the top side: it cuts
     H16 off from J15."
@@ -89,7 +92,7 @@
     - The release binary is an AppImage, which needs FUSE; a build stage unpacks it, and its bundled libraries go in `/opt/katago/lib`.
   - Only the CUDA libraries KataGo links (NVRTC, cuDNN 8 without its training parts) are installed on `nvidia/cuda` base.
   - KataGo uses Ollama's cuBLAS (`/usr/lib/ollama/cuda_v12`) through `katago.sh`, so the image holds one copy.
-  - About 6.6 GB without the note model; qwen3:14b adds about 9 GB.
+  - About 6.6 GB without the note model; qwen3:8b adds about 5 GB.
   - Ollama, copied from the `ollama/ollama` image without its CUDA 13 libraries, and the note model pulled into the image so a cold start
     doesn't download it. `--build-arg LLM_MODEL=` builds without it.
   - `docker-start.sh` starts Ollama, then the API on `$PORT`.

@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable
 
-DEFAULT_MODEL = "qwen3:14b"   # passed the fact checks most often of gemma4:12b, qwen3:14b, mistral-nemo:12b (Dec 2026)
+DEFAULT_MODEL = "qwen3:8b"   # with the code owning the facts, as good as qwen3:14b at picking them, in about 60% of the time (Dec 2026)
 DEFAULT_HOST = "http://localhost:11434"
 TEMPERATURE = 0.3
 NUM_CTX = 16384   # rules, examples and a game's facts run to several thousand tokens; Ollama's default window cuts them
