@@ -46,6 +46,7 @@
   - `groups.json` after safety, `sente.json` after sente: those moments, each with an intro line.
   - `summary.json` after summary: "how the game went", what went well.
     - The summary ends on how the game was decided, with no takeaway or habit: each key moment's note carries its lesson, and habits across games belong to the report card (Fad, 2026-12-16).
+    - The summary's story is checked against its facts: a lost group must sit at the moves of a swing that lost it (within 5 moves), an area that swung "your way" or "their way" must have a swing that went that way, and who holds an area at the end or after the opening must match the facts (areas under `shared_or_undecided` belong to nobody). After 3 failed tries, the last answer is kept without its failing sentences if the rest passes every check.
   - Written notes are added to their moments once the notes step has run.
   - Each moment gives the move, the better line, the line after the move played, and the points to mark or shade; the app replays the game's moves and draws the boards itself.
   - A part is written as soon as the steps behind it are done, so the review can fill in step by step. About 60 KB a side for a 145-move game.
