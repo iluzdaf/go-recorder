@@ -45,6 +45,9 @@ def test_facts_inside_a_sentence_read_on():
     cat = catalogue(f)
     note, _ = assemble("[1] Instead, [2], so White can't run.", "x", cat, f)
     assert "Instead, the better move is 1 at E4 in the center: it puts White's D4 in atari, so White" in note["text"]
+    # a fact cited at the end of the model's own sentence starts a sentence of its own
+    note, _ = assemble("[1] It was the wrong area [2]. So White can run.", "x", cat, f)
+    assert "It was the wrong area. The better move is 1 at E4" in note["text"]
 
 
 def test_own_words_never_carry_a_fact():

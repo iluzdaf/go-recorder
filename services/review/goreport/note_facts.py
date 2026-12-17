@@ -387,7 +387,12 @@ def assemble(plan: str, lesson: str, cat: list[dict[str, Any]], fact: dict[str, 
         texts = [by_id[n]["text"] for n in v]
         before = out.rstrip()
         if before and not before.endswith((".", "!", "?", ":")):
-            texts[0] = LOWER_START.sub(lambda w: w[0].lower(), texts[0])
+            # "Instead, [2]" or "and [2]" carries on the sentence; "the bigger move was on the left [3]" cites the
+            # fact at the end of a sentence of its own, so that sentence ends there and the fact starts the next
+            if before.endswith(",") or before.split()[-1].lower() in JOINERS:
+                texts[0] = LOWER_START.sub(lambda w: w[0].lower(), texts[0])
+            else:
+                out = before + "."
         nxt = pieces[i + 1][1].lstrip() if i + 1 < len(pieces) and pieces[i + 1][0] == "text" else ""
         if nxt and (nxt[0] in ",;" or nxt.split(" ", 1)[0] in JOINERS):
             texts[-1] = texts[-1].rstrip(".")
