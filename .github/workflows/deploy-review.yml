@@ -1,0 +1,83 @@
+name: Deploy Review Job
+
+# Keeps the go-review Cloud Run job on the same code as main: the app (on Vercel) and the job read and write the same
+# review documents, so they must not drift apart. Builds the image on Cloud Build (the image holds KataGo's networks
+# and the note model, too big for a GitHub runner), then points the job at it. A run already going keeps its image.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - services/review/**
+      - .github/workflows/deploy-review.yml
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-review
+  cancel-in-progress: false
+
+env:
+  PROJECT: cogent-silicon-274007
+  REGION: asia-southeast1
+  IMAGE: asia-southeast1-docker.pkg.dev/cogent-silicon-274007/cloud-run-source-deploy/go-review
+
+jobs:
+  pytest:
+    name: pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/review/uv.lock
+
+      - name: Install dependencies
+        working-directory: services/review
+        run: uv sync --locked
+
+      - name: Test
+        working-directory: services/review
+        run: uv run pytest
+
+  deploy:
+    name: Build and deploy to Cloud Run
+    needs: pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      # The same build as the image the job first ran: about 15 minutes on Cloud Build.
+      - name: Build the image
+        working-directory: services/review
+        run: |
+          gcloud builds submit . \
+            --project "$PROJECT" \
+            --region "$REGION" \
+            --tag "$IMAGE:${GITHUB_SHA::7}" \
+            --machine-type e2-highcpu-8 \
+            --disk-size 200 \
+            --timeout 3600s
+
+      # Only the image changes; the job's GPU, memory, timeout, service account and env stay as they are.
+      - name: Point the job at it
+        run: |
+          gcloud run jobs update go-review \
+            --project "$PROJECT" \
+            --region "$REGION" \
+            --image "$IMAGE:${GITHUB_SHA::7}"
+
+      - name: Check
+        run: |
+          deployed=$(gcloud run jobs describe go-review --project "$PROJECT" --region "$REGION" \
+            --format 'value(spec.template.spec.template.spec.containers[0].image)')
+          echo "go-review runs $deployed"
+          test "$deployed" = "$IMAGE:${GITHUB_SHA::7}"
