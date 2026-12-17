@@ -8,12 +8,14 @@ type RouteContext = {
     params: Promise<{ slug: string }>;
 };
 
-// A shared game's review, as far as it has got: 404 when the game has no approved review.
-export async function GET(_request: Request, context: RouteContext) {
+// A shared game's review, as far as it has got: the latest run, or the one ?run= names. 404 when the game has no
+// approved review.
+export async function GET(request: Request, context: RouteContext) {
     const { slug } = await context.params;
+    const run = new URL(request.url).searchParams.get("run");
 
     try {
-        const review = await findPublicReview(slug);
+        const review = await findPublicReview(slug, run);
 
         if (!review) {
             return NextResponse.json({ error: "No review" }, { status: 404 });

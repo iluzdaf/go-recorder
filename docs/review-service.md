@@ -11,11 +11,24 @@
   - One review at a time per instance; a review takes minutes and the caller waits. Used for local runs and tests.
 - In production the same image runs as a Cloud Run job, `REVIEW_MODE=job` (`app/job.py`):
   - The owner approves a game on go-recorder's `/admin`; that saves the game's SGF in Firestore (`reviews/<slug>`,
-    status `approved`) and starts an execution of the job unless one is already running.
-  - The execution marks reviews stuck in `running` for over 45 minutes as `failed`, then, until none is left or reviews
+    status `approved`) as a new run of its review and starts an execution of the job unless one is already running.
+    "Review again" on `/admin` starts another run of a game reviewed before; earlier runs are kept (`docs/firestore.md`).
+  - The execution marks runs stuck in `running` for over 45 minutes as `failed`, then, until none is left or reviews
     are paused, claims the oldest approved review, runs both players' reviews with notes, and uploads every part to
-    `parts.<B|W>.<part>` within about 5 seconds of goreport writing it. It ends each one `done` or `failed` (with the
-    error), with its run time and `cost_usd` = run time × `REVIEW_COST_PER_HOUR_USD` (default 1.25).
+    the run's `parts.<B|W>.<part>` within about 5 seconds of goreport writing it. It ends each run `done` or `failed`
+    (with the error), with its run time, `cost_usd` = run time × `REVIEW_COST_PER_HOUR_USD` (default 1.25), and
+    `made_by`: the note writer (such as "qwen3:8b via Ollama") and each pipeline step's code hash and settings, taken
+    from goreport's run manifests before the job's disk is thrown away.
+  - A rerun reuses the steps an earlier run of the same game did. Each review works in its own folder
+    (`<data>/job/<slug>`); after a run the folder (KataGo's analysis, each step's outputs and run manifests, the notes
+    cache, the estimated ranks) is saved gzipped in `reviews/<slug>/step_cache`, and the next run starts from it, so
+    goreport's pipeline only redoes steps whose code, settings or inputs changed.
+    - On the emulator, a 40-move game: first run 171 s; "Review again" from an empty disk with nothing changed 0 s;
+      with a new note writer only notes, summary and themes ran, 13 s. The saved folder was about 0.1 MB.
+    - A cache that can't be read is ignored (the run starts fresh), and a failed save only makes the next run slower.
+  - Each time it starts, the job records its current version (`review_settings/pipeline`: a hash of the note writer
+    and every step's code and settings), and each run stores the version it was made with, so `/admin` can list the
+    reviews a rerun would change.
   - Needs `GCP_PROJECT_ID` (and `FIRESTORE_DATABASE_ID` if not `(default)`); runs as a service account with Firestore
     access only (`roles/datastore.user`).
   - go-recorder caps a month's spend (`REVIEW_MONTHLY_CAP_USD`, default 10) by refusing approvals once the next review

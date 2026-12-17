@@ -10,7 +10,7 @@ import { isReviewInProgress, readReviewSide, reviewProgress, type ReviewSideView
 
 const POLL_MS = 15_000;
 
-// The shared game's review, fetched again every few seconds while it is still being written.
+// The shared game's review (its latest run), fetched again every few seconds while it is still being written.
 export function useShareReview(slug: string) {
     const [review, setReview] = useState<PublicReview | null>(null);
     const [loaded, setLoaded] = useState(false);

@@ -11,7 +11,13 @@ import { isOwner, isOwnerAccessConfigured } from "../../lib/ownerAuth";
 import { monthSpend, type MonthSpend } from "../../lib/reviewBudget";
 import { isReviewJobConfigured } from "../../lib/reviewJob";
 import { buildReviewQueue, type ReviewQueueItem } from "../../lib/reviewQueue";
-import { getReviewsPaused, listReviewDecisions, type ReviewDecision } from "../../lib/reviewStore";
+import {
+    getPipelineVersion,
+    getReviewsPaused,
+    isOutdated,
+    listReviewDecisions,
+    type ReviewDecision,
+} from "../../lib/reviewStore";
 import { listRecentShareRows } from "../../lib/shareStore";
 
 export const dynamic = "force-dynamic";
@@ -28,22 +34,25 @@ const RECENT_REVIEWS_LIMIT = 20;
 type AdminData = {
     items: ReviewQueueItem[];
     recent: ReviewDecision[];
+    /** Reviews whose latest run was made by an older version of the review job: a rerun would change them. */
+    outdated: ReviewDecision[];
     spend: MonthSpend;
     paused: boolean;
 };
 
 async function loadAdminData(): Promise<AdminData | { error: string }> {
     try {
-        const [rows, decisions, paused] = await Promise.all([
+        const [rows, decisions, paused, current] = await Promise.all([
             listRecentShareRows(RECENT_SHARES_LIMIT),
             listReviewDecisions(),
             getReviewsPaused(),
+            getPipelineVersion(),
         ]);
-        const recent = [...decisions]
-            .sort((a, b) => (a.decided_at < b.decided_at ? 1 : -1))
-            .slice(0, RECENT_REVIEWS_LIMIT);
+        const newestFirst = [...decisions].sort((a, b) => (a.decided_at < b.decided_at ? 1 : -1));
+        const recent = newestFirst.slice(0, RECENT_REVIEWS_LIMIT);
+        const outdated = newestFirst.filter((d) => isOutdated(d, current));
 
-        return { items: buildReviewQueue(rows, decisions), recent, spend: monthSpend(decisions), paused };
+        return { items: buildReviewQueue(rows, decisions), recent, outdated, spend: monthSpend(decisions), paused };
     } catch (error) {
         return { error: error instanceof Error ? error.message : t("adminQueueLoadFailed") };
     }
@@ -81,7 +90,19 @@ export default async function AdminPage() {
                         items={data.items}
                         approveBlocked={data.paused || !data.spend.canApprove}
                     />
-                    <RecentReviewsList reviews={data.recent} />
+                    <RecentReviewsList
+                        title="adminOutdatedReviews"
+                        intro="adminOutdatedReviewsIntro"
+                        reviews={data.outdated}
+                        approveBlocked={data.paused || !data.spend.canApprove}
+                    />
+                    <RecentReviewsList
+                        title="adminRecentReviews"
+                        intro="adminRecentReviewsIntro"
+                        reviews={data.recent}
+                        outdated={new Set(data.outdated.map((d) => d.slug))}
+                        approveBlocked={data.paused || !data.spend.canApprove}
+                    />
                 </>
             )}
         </SecondaryPageShell>

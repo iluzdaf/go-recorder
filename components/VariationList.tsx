@@ -33,15 +33,14 @@ function FilterSwitch({ label, on, onToggle }: { label: string; on: boolean; onT
 
 function ItemRow({ item, filteredOut, onToggle }: { item: VariationItem; filteredOut: boolean; onToggle: () => void }) {
     const label =
-        item.source === "review"
-            ? t(item.kind === "better" ? "variationBetterLine" : "variationAfterLine")
-            : t("variationSharedOn").replace("{date}", sharedDate(item.createdAt));
+        item.source === "people"
+            ? t("variationSharedOn").replace("{date}", sharedDate(item.createdAt))
+            : t(item.kind === "better" ? "variationBetterLine" : "variationAfterLine");
+    // an earlier run's line is drawn grey in the tree, like a shared variation, so its dot is the line's colour faded
     const dot =
         item.source === "people"
             ? "bg-zinc-400 dark:bg-zinc-500"
-            : item.kind === "better"
-              ? "bg-sky-600 dark:bg-sky-400"
-              : "bg-orange-500 dark:bg-orange-400";
+            : `${item.kind === "better" ? "bg-sky-600 dark:bg-sky-400" : "bg-orange-500 dark:bg-orange-400"}${item.source === "earlier" ? " opacity-40" : ""}`;
     const shown = !item.hidden;
 
     return (
@@ -49,7 +48,12 @@ function ItemRow({ item, filteredOut, onToggle }: { item: VariationItem; filtere
             <span className="min-w-0">
                 <span className={`mr-1.5 inline-block size-2 rounded-full ${dot}`} />
                 {label}
-                {item.source === "review" && item.title ? (
+                {item.source === "earlier" ? (
+                    <span className="block truncate pl-3.5 text-zinc-600 dark:text-zinc-400">
+                        {t("variationEarlierRun").replace("{date}", sharedDate(item.run))}
+                    </span>
+                ) : null}
+                {item.source !== "people" && item.title ? (
                     <span className="block truncate pl-3.5 text-zinc-600 dark:text-zinc-400">{item.title}</span>
                 ) : null}
             </span>
@@ -113,7 +117,7 @@ export default function VariationList({
                                     <ItemRow
                                         key={item.key}
                                         item={item}
-                                        filteredOut={item.source === "review" ? view.hideReview : view.hidePeople}
+                                        filteredOut={item.source === "people" ? view.hidePeople : view.hideReview}
                                         onToggle={() => onToggleItem(item.key)}
                                     />
                                 ))}

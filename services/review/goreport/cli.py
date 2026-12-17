@@ -160,6 +160,20 @@ def cmd_sente(cfg, queries: list[str], force: bool) -> None:
     run_sente(cfg, ROOT, games, force)
 
 
+def reuse_estimate(cfg, game: dict[str, Any]) -> None:
+    """A rank estimated on an earlier run of the same game (same id and moves) is used again, so a rerun doesn't
+    start KataGo just to estimate it."""
+    if game["me"]["rank"]:
+        return
+    path = data_dir(cfg) / "games" / f"{game['game_id']}.json"
+    try:
+        old = read_json(path)
+    except (OSError, ValueError):
+        return
+    if old.get("moves") == game["moves"] and old.get("me", {}).get("rank_source") == "estimated":
+        game["me"].update({k: v for k, v in old["me"].items() if k.startswith("rank")})
+
+
 def cmd_review(cfg, sgf_path: str, side: str | None, notes: bool) -> list[str]:
     """Review a shared game for both players (or one side): no aliases needed, ranks estimated when missing."""
     from .ingest import MIN_MOVES_SHARED, load_side
@@ -174,6 +188,8 @@ def cmd_review(cfg, sgf_path: str, side: str | None, notes: bool) -> list[str]:
         return []
     k = cfg["katago"]
     human = (ROOT / k["human_model"]) if k.get("human_model") else None
+    for g in sides:
+        reuse_estimate(cfg, g)
     missing = [g for g in sides if not g["me"]["rank"]]
     if missing and human and human.exists():
         # the human model as the main model: one network evaluation per position, many positions per GPU batch

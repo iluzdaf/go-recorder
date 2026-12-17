@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 import { primaryActionButtonClass } from "../../lib/buttonStyles";
 import { t } from "../../lib/i18n";
 import type { ReviewQueueItem } from "../../lib/reviewQueue";
+import { useApproveReview } from "./useApproveReview";
 
 function playerNames(item: ReviewQueueItem) {
     const black = item.blackPlayerName || t("adminUnknownPlayer");
@@ -22,34 +21,7 @@ export default function ReviewQueueList({
     items: ReviewQueueItem[];
     approveBlocked?: boolean;
 }) {
-    const router = useRouter();
-    const [pendingSlug, setPendingSlug] = useState<string | null>(null);
-    const [error, setError] = useState<string | null>(null);
-
-    async function approve(slug: string) {
-        setPendingSlug(slug);
-        setError(null);
-
-        try {
-            const response = await fetch("/api/admin/reviews", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ slug, decision: "approved" }),
-            });
-
-            if (!response.ok) {
-                const body = (await response.json().catch(() => null)) as { error?: string } | null;
-                setError(body?.error ?? t("adminDecisionFailed"));
-                return;
-            }
-
-            router.refresh();
-        } catch {
-            setError(t("adminNetworkError"));
-        } finally {
-            setPendingSlug(null);
-        }
-    }
+    const { approve, pendingSlug, error } = useApproveReview();
 
     if (items.length === 0) {
         return <p className="text-sm text-zinc-700 dark:text-zinc-300">{t("adminQueueEmpty")}</p>;

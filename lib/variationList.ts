@@ -5,8 +5,9 @@
 //   choice is kept on this device, per game.
 // - The game tree shows the review's lines and only the newest few shared variations at each move; the rest are a
 //   tap away (Show all at that move).
+// - Lines from earlier runs of the review are listed too, hidden from the tree until the viewer shows one.
 import type { ReviewSide } from "./reviewStore";
-import type { ReviewLineLink, SharedVariation } from "./sharedVariations";
+import type { EarlierReviewLine, ReviewLineLink, SharedVariation } from "./sharedVariations";
 
 /** Shared variations shown in the tree at one move, newest first, until the viewer asks for all of them. */
 export const SHARED_PER_MOVE = 2;
@@ -14,11 +15,13 @@ export const SHARED_PER_MOVE = 2;
 export type VariationView = {
     hideReview: boolean;
     hidePeople: boolean;
-    /** Keys of variations hidden one by one (`variationKey`). */
+    /** Keys of variations hidden one by one (`reviewLineKey`, `sharedKey`). */
     hidden: string[];
+    /** Keys of earlier review runs' lines shown one by one (`earlierKey`); they are hidden otherwise. */
+    shown: string[];
 };
 
-export const DEFAULT_VARIATION_VIEW: VariationView = { hideReview: false, hidePeople: false, hidden: [] };
+export const DEFAULT_VARIATION_VIEW: VariationView = { hideReview: false, hidePeople: false, hidden: [], shown: [] };
 
 export function reviewLineKey(side: ReviewSide, moveNumber: number, kind: "better" | "after") {
     return `review:${side}:${moveNumber}:${kind}`;
@@ -26,6 +29,24 @@ export function reviewLineKey(side: ReviewSide, moveNumber: number, kind: "bette
 
 export function sharedKey(slug: string) {
     return `shared:${slug}`;
+}
+
+export function earlierKey(slug: string) {
+    return `earlier:${slug}`;
+}
+
+function isEarlierKey(key: string) {
+    return key.startsWith("earlier:");
+}
+
+/** Whether an earlier review run's line is drawn in the tree: only once the viewer shows it. */
+export function showsEarlierLine(view: VariationView, slug: string) {
+    return !view.hideReview && view.shown.includes(earlierKey(slug));
+}
+
+/** The earlier review runs' lines to draw in the tree, for the player picked: the ones the viewer showed. */
+export function earlierLinesInTree(lines: EarlierReviewLine[], view: VariationView, side: ReviewSide): SharedVariation[] {
+    return lines.filter((line) => line.side === side && showsEarlierLine(view, line.slug));
 }
 
 /** The game move a shared variation is played instead of. */
@@ -40,6 +61,16 @@ export type VariationItem =
           kind: "better" | "after";
           slug: string;
           title: string | null;
+          hidden: boolean;
+      }
+    | {
+          key: string;
+          source: "earlier";
+          kind: "better" | "after";
+          slug: string;
+          title: string | null;
+          /** When that run of the review finished. */
+          run: string;
           hidden: boolean;
       }
     | {
@@ -97,12 +128,14 @@ export function showsReviewLine(view: VariationView, side: ReviewSide, moveNumbe
  * out ones are listed too, marked hidden, so they can be shown again. */
 export function variationGroups({
     reviewLines,
+    earlierReviewLines = [],
     sharedVariations,
     side,
     view,
     expandedMoves = new Set(),
 }: {
     reviewLines: ReviewLineLink[];
+    earlierReviewLines?: EarlierReviewLine[];
     sharedVariations: SharedVariation[];
     side: ReviewSide;
     view: VariationView;
@@ -131,6 +164,19 @@ export function variationGroups({
         });
     }
 
+    for (const line of earlierReviewLines) {
+        if (line.side !== side) continue;
+        group(line.moveNumber).items.push({
+            key: earlierKey(line.slug),
+            source: "earlier",
+            kind: line.kind,
+            slug: line.slug,
+            title: line.title,
+            run: line.run,
+            hidden: !showsEarlierLine(view, line.slug),
+        });
+    }
+
     const inTree = new Set(sharedVariationsInTree(sharedVariations, view, expandedMoves).map((v) => v.slug));
     const unlimited = new Set(
         sharedVariationsInTree(sharedVariations, view, new Set(sharedVariations.map(sharedMoveNumber))).map((v) => v.slug)
@@ -151,7 +197,8 @@ export function variationGroups({
 
 function order(item: VariationItem) {
     if (item.source === "review") return item.kind === "better" ? 0 : 1;
-    return 2; // shared ones keep their newest-first order (the sort is stable)
+    if (item.source === "earlier") return 2; // newest run first (the sort is stable)
+    return 3; // shared ones keep their newest-first order
 }
 
 /** How many shared variations at `moveNumber` the tree leaves out because of the limit. */
@@ -160,6 +207,11 @@ export function foldedAt(groups: VariationGroup[], moveNumber: number) {
 }
 
 export function toggleHidden(view: VariationView, key: string): VariationView {
+    if (isEarlierKey(key)) {
+        return view.shown.includes(key)
+            ? { ...view, shown: view.shown.filter((k) => k !== key) }
+            : { ...view, shown: [...view.shown, key] };
+    }
     return view.hidden.includes(key)
         ? { ...view, hidden: view.hidden.filter((k) => k !== key) }
         : { ...view, hidden: [...view.hidden, key] };
@@ -178,6 +230,7 @@ export function readVariationView(storage: Pick<Storage, "getItem"> | null, slug
             hideReview: v.hideReview === true,
             hidePeople: v.hidePeople === true,
             hidden: Array.isArray(v.hidden) ? v.hidden.filter((k): k is string => typeof k === "string") : [],
+            shown: Array.isArray(v.shown) ? v.shown.filter((k): k is string => typeof k === "string") : [],
         };
     } catch {
         return DEFAULT_VARIATION_VIEW;
@@ -186,7 +239,7 @@ export function readVariationView(storage: Pick<Storage, "getItem"> | null, slug
 
 export function writeVariationView(storage: Pick<Storage, "setItem" | "removeItem"> | null, slug: string, view: VariationView) {
     try {
-        if (!view.hideReview && !view.hidePeople && view.hidden.length === 0) {
+        if (!view.hideReview && !view.hidePeople && view.hidden.length === 0 && view.shown.length === 0) {
             storage?.removeItem(STORAGE_PREFIX + slug);
         } else {
             storage?.setItem(STORAGE_PREFIX + slug, JSON.stringify(view));

@@ -14,7 +14,7 @@ const overview = {
 };
 
 function review(parts: PublicReview["parts"], status: PublicReview["status"] = "done"): PublicReview {
-    return { status, startedAt: null, finishedAt: null, parts };
+    return { run: "r1", runs: [], status, startedAt: null, finishedAt: null, parts };
 }
 
 describe("readReviewSide", () => {

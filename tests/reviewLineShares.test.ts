@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Move } from "../components/types";
 import type { PublicReview } from "../lib/reviewStore";
 import { reviewLineRows, reviewLineSlug } from "../lib/reviewLineShares";
-import { reviewLineLinksOf, sharedVariationsOf } from "../lib/sharedVariations";
+import { earlierReviewLinesOf, reviewLineLinksOf, sharedVariationsOf } from "../lib/sharedVariations";
 import type { ShareRow } from "../lib/shareView";
 
 const game: Move[] = [
@@ -24,6 +24,8 @@ const parent: ShareRow = {
 };
 
 const review: PublicReview = {
+    run: "r1",
+    runs: [],
     status: "done",
     startedAt: null,
     finishedAt: "2026-12-15T01:00:00.000Z",
@@ -93,5 +95,23 @@ describe("listing a game's variations", () => {
             { slug: rows[1].slug, side: "B", moveNumber: 3, kind: "after", title: "Too small" },
         ]);
         expect(sharedVariationsOf(parent, [old, ...rows])).toEqual([]);
+    });
+
+    it("lists an earlier run's lines apart, with where they branch from the game", () => {
+        const earlier = earlierReviewLinesOf(parent, [old, ...rows]);
+        expect(earlier).toEqual([
+            {
+                slug: "old00000",
+                baseMoveCount: 2,
+                moves: rows[0].game_state.moves.slice(2),
+                createdAt: run,
+                side: "B",
+                moveNumber: 3,
+                kind: "better",
+                title: "Too small",
+                run: "earlier",
+            },
+        ]);
+        expect(earlierReviewLinesOf(parent, rows)).toEqual([]);
     });
 });
