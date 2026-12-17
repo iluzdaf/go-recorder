@@ -29,7 +29,7 @@ ARG KATAGO_NET=kata1-b18c384nbt-s9996604416-d4316597426.bin.gz
 ARG KATAGO_NET_SHA256=9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d
 ARG HUMAN_NET_SHA256=637746e44f0efe00ad1245a50aa9bbf0716efe364c43965ead97bd6835d84ab5
 # The note writer, pulled into the image so a cold start doesn't download it. Empty: no model (CI's build check).
-ARG LLM_MODEL=qwen3:14b
+ARG LLM_MODEL=qwen3:8b
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \

@@ -82,10 +82,9 @@ def test_coach_writer_retries_until_checks_pass(tmp_path):
             "best_line": [{"move": "C3", "color": "B", "captures": []}, {"move": "D3", "color": "W", "captures": []}],
             "punish_line": [{"move": "C3", "color": "W", "captures": []}], "confirmed_loss_200_visits": 5.0,
             "territory_map_flips": {"became_theirs": [], "became_yours": []}, "board": "."}
-    body = " ".join(["word"] * 80)
-    bad = {"lesson": "x", "text": f"1 at D3 and Q16. {body}", "best_len": 2, "punish_len": 0, "extra_marks": [], "shade": False,
-           "group_stones": []}
-    good = {**bad, "text": f"1 at C3, then 2 at D3, and your D4. {body}"}
+    body = " ".join(["word"] * 30) + "."
+    bad = {"lesson": "Take the corner first", "text": f"[1] [2] Then Q16 matters. {body}"}
+    good = {**bad, "text": f"[1] [2] [3] {body}"}
     answers, prompts = iter([bad, good]), []
 
     def runner(p):
@@ -93,8 +92,9 @@ def test_coach_writer_retries_until_checks_pass(tmp_path):
         return next(answers)
 
     notes = write_notes([fact], tmp_path / "notes.json", runner, "test", log=lambda *a: None)
-    assert len(notes) == 1 and notes[0]["text"].startswith("1 at C3")
-    assert "Q16" in prompts[1] and "1 at D3" in prompts[1]  # the failed checks are fed back
+    assert len(notes) == 1 and notes[0]["text"].startswith("You played D4")
+    assert notes[0]["best_len"] == 2 and notes[0]["punish_len"] == 0
+    assert "Q16" in prompts[1]  # the failed checks are fed back
     # cached: a second run doesn't call the runner
     assert write_notes([fact], tmp_path / "notes.json", lambda p: 1 / 0, "test", log=lambda *a: None)[0]["author"] == "test"
 
@@ -186,9 +186,10 @@ def test_safety_safe_move_prefers_a_near_candidate():
 
 def test_group_rules_keep_the_style_checks():
     from goreport.coach_writer import validate
+    from goreport.coach_writer import STORIES
     from goreport.safety_notes import GROUP_RULES
 
-    assert "NO numbers" in GROUP_RULES and "weak_group" in GROUP_RULES
+    assert "no numbers of any kind" in GROUP_RULES and "weak" in STORIES["left_weak"]
     fact = {"size": 9, "your_move": "G7", "best_move": "D3", "best_line": [{"move": "D3", "color": "B", "captures": []}],
             "punish_line": [{"move": "D3", "color": "W", "captures": []}],
             "territory_map_flips": {"became_theirs": ["C3", "C4"], "became_yours": []}}

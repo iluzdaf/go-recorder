@@ -79,6 +79,7 @@ def test_notes_written_before_the_llm_goes_away_are_kept(tmp_path, monkeypatch):
         return {"lesson": "l", "text": "t"}
 
     for name, fn in (("malformed", lambda n, f: []), ("validate", lambda n, f: []), ("prompt_for", lambda *a: "p"),
+                     ("from_answer", lambda a, f: (dict(a), [])),
                      ("facts_hash", lambda f, r: "h")):
         monkeypatch.setattr(coach_writer, name, fn)
     path = tmp_path / "notes.json"

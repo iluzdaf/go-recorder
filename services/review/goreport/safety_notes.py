@@ -14,42 +14,11 @@ from typing import Any
 from .coach import coach_facts, line_purposes, play_line
 from .coach_writer import RULES
 
-GROUP_RULES = RULES.replace(
-    "Explain ONE of their costly moves.",
-    "Explain ONE move where they left one of their own groups weak.") + """
-This is a group-safety moment, so the facts differ a little:
-- weak_group: the player's group at risk. Its stones are shaded on the RIGHT board (set shade to true and you may name
-  its stones). cutting_points are points where the opponent can cut it right now; name the one the story needs and
-  list it in extra_marks.
-- best_line is the SAFE move and how play goes on: what the player should have played to keep the group safe.
-- punish_line is the ATTACK: after the player's move, the opponent's move that most often starts the group's death
-  in games at the player's level, and how play goes on from there.
-- weak_group.how_often_it_dies_at_your_level / after_the_safe_move say how dangerous the move was, in words. Use them
-  only to choose words like "often", "usually", "much safer"; never write odds, ranks or numbers.
-- weak_group.on_a_perfect_count: if it says the move looked small, be honest about it: the group can still be saved
-  later with exact play, so the move looks harmless, but in real games at this level the attack usually comes first.
-- weak_group.what_you_did says whether the move weakened the group itself or was played elsewhere while it was weak.
-- The shading (red halo) marks weak_group's stones and nothing else. Never say shaded points become anyone's
-  territory; call it "the shaded group" or "the shaded stones".
-- moment_type tells which story to tell:
-  * "left_weak": the player's own group was left weak (as above).
-  * "missed_attack": weak_group is the OPPONENT's weak group. best_line is the attacking move the player missed and
-    how it goes on; punish_line is what the opponent does after the player's move instead (often they fix the group).
-    Say why the group was weak, what the attack does, and end with a habit about attacking weak groups.
-  * "overcautious": weak_group is the player's own group, which was already safe. best_line is the bigger move
-    elsewhere; punish_line is the opponent's best answer after the defensive move. Say why the group was already safe
-    (only from the facts), that the extra move wasn't needed, and what the bigger move does. Don't call it a terrible
-    mistake: it's a small habit.
-For "left_weak", tell the story in this order: which group was weak and why (the cutting point or the few liberties), what the
-player's move did, what the safe move does, how the attack goes. End with a short habit about keeping groups safe.
-"""
-
+GROUP_RULES = RULES   # the story for each kind of group moment is in coach_writer.STORIES
 
 GROUP_RULES_PLAIN = GROUP_RULES + """
-This player is weaker than 15 kyu, so keep it plain, the way club teachers write for beginners: "fix this cut",
-"this group needs one more move", "don't start a second weak group". Don't explain risk or how often groups die, and
-don't explain why the move looked small or harmless on an exact count. Just say what is weak, the move that fixes it,
-and what the attack does.
+This player is weaker than 15 kyu: keep it plain, the way club teachers write for beginners ("fix this cut", "this
+group needs one more move"). Don't talk about risk or how often groups die.
 """
 PLAIN_AVOID = ["often dies", "usually dies", "exact play", "perfect", "at your level", "in real games", "risk"]
 

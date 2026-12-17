@@ -14,37 +14,14 @@ from typing import Any
 from .coach import coach_facts, line_purposes, play_line
 from .coach_writer import RULES
 
-SENTE_RULES = RULES.replace(
-    "Explain ONE of their costly moves.",
-    "Explain ONE move where they gave away the initiative (sente), or didn't take it.") + """
-This is a sente-and-gote moment, so the facts differ a little:
-- sente.their_last_move is the opponent's move just before the player's move. It has a blue triangle on both boards;
-  when you name it, list it in extra_marks.
-- punish_line is what happens after the player's move (the opponent first). best_line is the better move and how
-  play goes on.
-- Sente means a move the other side has to answer; gote means a move they can leave, so they get to play first
-  elsewhere. You may use the words sente and gote, but explain them in plain words the first time
-  ("sente, a move they have to answer").
-- moment_type tells which story to tell:
-  * "answered": the opponent's last move threatened nothing big, the player answered right next to it anyway, and
-    the bigger move was elsewhere (best_line). Say what the bigger move does, that their move could wait, and that
-    answering let the opponent keep the initiative (punish_line shows what they did with it, if it says so).
-    sente.part_of_a_run says whether the player kept answering like this over several moves in a row: if so, say so
-    in words. End with a habit like asking "do I have to answer?" before replying.
-  * "ignored": the opponent's last move threatened something (sente.their_follow_up_if_left and the punish_line
-    show it), the player played elsewhere, and answering (best_line) was better. Say what the threat was and how the
-    answer stops it.
-  * "gote": the player's move needed no answer, so the opponent played elsewhere next (punish_line shows the real
-    next moves). The better move (best_line) needed an answer: 2 in best_line is the opponent's answer, and 3 is the
-    player's next move elsewhere. Say why the better move has to be answered and that the player then plays first
-    elsewhere.
-"""
+SENTE_RULES = RULES + """
+You may use the words sente and gote, but explain them in plain words the first time ("sente, a move they have to
+answer").
+"""   # the story for each kind of sente moment is in coach_writer.STORIES
 
-
-SENTE_RULES_PLAIN = SENTE_RULES + """
-This player is weaker than 15 kyu, so don't use the words sente, gote or initiative at all. Say the same thing
-plainly, as a club teacher would: "an unnecessary move, and your opponent got the next big point", "this could wait,
-the bigger move was ...", "a small move while a bigger one was open", "this threat needed an answer".
+SENTE_RULES_PLAIN = RULES + """
+This player is weaker than 15 kyu: don't use the words sente, gote or initiative at all. Say it plainly, as a club
+teacher would: "this could wait, the bigger move was elsewhere", "this threat needed an answer".
 """
 PLAIN_AVOID = ["sente", "gote", "initiative"]
 

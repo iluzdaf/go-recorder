@@ -55,17 +55,30 @@
   - Both sides share one KataGo search; each side only adds a policy-only pass at its own rank.
   - Group safety stops playing out a spot once its answer is clear (`safety.decided`), and runs both sides at once.
   - Playout moves use a second engine with the human model as its main model: one network evaluation per move.
-- Written notes and the summary come from a local model through Ollama (`goreport/llm.py`, default `qwen3:14b`).
-  - Each note is checked against the engine's facts, and a failed check goes back to the model for another try.
+- Written notes and the summary come from a local model through Ollama (`goreport/llm.py`, default `qwen3:8b`).
+  - Since the code writes the facts, the model only picks and orders them. On 5 games (35 notes, 3 runs each),
+    qwen3:8b had as many final notes pass as qwen3:14b or more, in about 60% of the time; qwen3:32b was no better
+    and twice as slow, and qwen3:4b fell back to plain notes more often (Dec 2026).
+  - The code owns a note's facts (`goreport/note_facts.py`): every point and every claim about a move is a numbered
+    sentence the code writes from the checked facts, such as "The better move is 1 at H15 on the top side: it cuts
+    H16 off from J15."
+    - The prompt lists those sentences, not the raw facts or the board, and a story for the kind of moment
+      (`STORIES` in `goreport/coach_writer.py`).
+    - The model answers with a plan and a lesson: fact numbers joined by a few words of its own, such as
+      "[1] [5] It looks solid, but it is slow. [6] [12]". It uses 6 facts at most and must use the better move's.
+    - The code puts the sentences in, and sets the numbered moves, marked points, outlined groups and shading from the
+      facts used. A fact marked "must use" (the opponent's big mistake) goes first if the plan leaves it out.
+    - The model's own words may name no points and no numbers. A sentence of its own that retypes a fact, runs on from
+      one ("[6] cuts and protects"), or says what a move does (atari, capture, cut, connect, ladder, shape) is left
+      out of the note and kept under `dropped`, with the plan, in the cached note.
+    - A lesson over 12 words is replaced by the moment's own habit; a lesson that names points is sent back.
+  - The whole note is still checked, and a failed check goes back to the model for another try.
     - Every point it names must be drawn, and every "N at X" must be the Nth move of a drawn line (`goreport/coach.py`).
     - What it says about the board must be true (`goreport/claims.py`): whose stones, which move puts stones in atari,
       captures, cuts, connects or starts a ladder (from each move's checked purposes), where on the board, and which
       board a move is on.
-    - The lesson and the closing habit must be about something a move in this position does.
-    - A lesson that holds the whole explanation is moved to the text (if the text is short) and replaced by the
-      moment's own habit, rather than rejected, so the checks above still judge what the note says.
+    - The lesson must be about something a move in this position does.
     - Each failed try is logged with its reasons.
-    - When the opponent's last move was a big mistake (5+ points), the note has to say so first.
   - A moment whose note still fails, or that the writer wasn't asked about, gets a short plain note built from the
     same facts (`template_note`, author "plain note from the facts"), so every moment has a note; the writer tries
     again on the next run.
@@ -79,7 +92,7 @@
     - The release binary is an AppImage, which needs FUSE; a build stage unpacks it, and its bundled libraries go in `/opt/katago/lib`.
   - Only the CUDA libraries KataGo links (NVRTC, cuDNN 8 without its training parts) are installed on `nvidia/cuda` base.
   - KataGo uses Ollama's cuBLAS (`/usr/lib/ollama/cuda_v12`) through `katago.sh`, so the image holds one copy.
-  - About 6.6 GB without the note model; qwen3:14b adds about 9 GB.
+  - About 6.6 GB without the note model; qwen3:8b adds about 5 GB.
   - Ollama, copied from the `ollama/ollama` image without its CUDA 13 libraries, and the note model pulled into the image so a cold start
     doesn't download it. `--build-arg LLM_MODEL=` builds without it.
   - `docker-start.sh` starts Ollama, then the API on `$PORT`.
