@@ -19,75 +19,39 @@ from .coach import check_note, check_numbers, stones_on_boards
 SCHEMA = {
     "type": "object",
     "properties": {
-        "lesson": {"type": "string", "description": "Under 9 words: the habit to build, e.g. 'Look for the cut before taking small captures'"},
-        "text": {"type": "string", "description": "The explanation, 40 to 90 words, no statistics"},
-        "best_len": {"type": "integer", "description": "How many moves of best_line to number on the left board (1 to 8)"},
-        "punish_len": {"type": "integer", "description": "How many moves of punish_line to number on the right board (0 to 8)"},
-        "extra_marks": {"type": "array", "items": {"type": "string"}, "description": "Every other coordinate the text names"},
-        "shade": {"type": "boolean", "description": "Shade territory_map_flips on the right board (when the text refers to that area)"},
-        "group_stones": {"type": "array", "items": {"type": "string"},
-                         "description": "One stone of each group the text talks about; the boards outline each whole group"},
+        "text": {"type": "string",
+                 "description": "The note: fact numbers in square brackets, like [3], in story order, joined by a few "
+                                "short sentences of your own with no coordinates or numbers"},
+        "lesson": {"type": "string", "description": "Under 9 words: the habit to build, e.g. 'Look for the cut first'"},
     },
-    "required": ["lesson", "text", "best_len", "punish_len", "extra_marks", "shade", "group_stones"],
+    "required": ["text", "lesson"],
 }
 
-RULES = """You are a patient Go teacher writing for {level} player (call them "you"). Explain ONE of their costly moves.
+# The model doesn't write facts. The code turns the checked facts into numbered sentences (note_facts.py), and the
+# model writes a plan that uses them by number; the code puts the sentences in and sets the boards from them.
+RULES = """You are a patient Go teacher writing a short note for {level} player (call them "you") about ONE move
+from their game, to read next to two boards: the first shows the better move, the second what their move allowed.
 
-Use ONLY the facts given in the JSON below. Never invent a variation, a group's status, a count of points or a reason
-that the facts don't state. If the facts don't show why the move lost points, say so plainly, as one example below does.
+Every fact about the position is already written for you, numbered, below. You never write a coordinate, a move
+number or what a move does yourself: put a fact in the note by writing its number in square brackets, like [4], and
+its exact words go in for you. Your own words only join the facts into a story: a short opening, "but", "so",
+"instead", why it matters, in plain words.
 
-How the facts work:
-- best_line: KataGo's best line from the position, first move = KataGo's move. It is drawn on the LEFT board,
-  numbered 1, 2, 3 ... up to best_len. "captures" lists stones a move removes.
-- punish_line: after the player's move, the opponent's best line, drawn on the RIGHT board numbered from 1 up to punish_len.
-- groups_that_swung_after_your_move: chains whose expected owner (KataGo territory map, -1 dead .. +1 alive, from the
-  chain's own side) changed between before and after the player's move. owner_before assumes best play.
-- territory_map_flips: points whose expected owner changed after the player's move ("became_theirs" / "became_yours").
-- short_of_liberties_before: chains with 1-2 liberties near the action. findings_*: exact Kifu-Sensei board checks.
-- human_at_your_level: probability that a player of this level plays each move (human-style model). candidates_200_visits: other moves KataGo
-  checked, with the score lead for the player after each.
-- best_line_purposes / punish_line_purposes: for each numbered move of the two lines, what it verifiably does on the
-  board (atari, capture, connection, extension, liberties, and "protects the cutting point at X").
-- confirmed_loss_200_visits: how costly the move was. Use it to judge how serious the mistake is; don't quote it.
-- your_move_purposes / your_move_captures: what the player's own move verifiably does on the board.
-- their_last_move: the opponent's move just before. When was_a_big_mistake is true, the opponent had just slipped:
-  start the note with that (name the move and list it in extra_marks), then say the better move is how to punish it.
-- where: the part of the board each key point is in. Use these words when you say where something is.
+How to write it:
+- text: 40 to 90 words once the facts are in, so pick only 4 to 6 facts: the few the story needs, in the order that
+  tells it, with at most two or three short sentences of your own between them. Write just a fact's number, never
+  its words. Use each fact at most once. A fact marked (must use) has to be in the note.
+- Always say what the better move is (its fact starts "The better move is").
+- Your own words: no coordinates, no numbers of any kind, no point counts or percentages. Don't say what a move
+  captures, cuts, connects or puts in atari, which group lives or dies, or which side of the board something is on:
+  only the facts say that. Don't mention KataGo, an engine or an AI.
+- lesson: the habit to build, under 9 words, about this position (not a general proverb), no coordinates. Don't
+  mention captures, cuts or ladders there unless a fact you used does.
+- Friendly, calm and plain, like a teacher talking over the board. Short sentences, no report language.
 
-Writing rules:
-- 40 to 90 words. Write like a friendly teacher talking over the board, in short plain sentences, not a report.
-  No jargon such a player wouldn't know (atari, ladder, cut, eye, empty triangle are fine).
-- NO numbers or statistics: no point counts, no percentages, no win chances, no "20k players" odds, no visit counts,
-  no "KataGo expects". The only digits allowed are coordinates and the move numbers of the drawn lines.
-  Say "a big group", "the whole corner", "a small mistake", "an easy move to miss" instead.
-- When you name a move from a drawn line, write "N at X" where N is its number on that board (e.g. "1 at J16",
-  "2 at H17"); for the right board say "(second board)". Every "N at X" must match the line exactly.
-- Every coordinate you write must be on a board: your move, KataGo's move, a numbered move, a shaded point (only if
-  shade is true), or listed in extra_marks (which draws a blue triangle). List them in extra_marks if unsure.
-  Name only the few points the story needs.
-- Whenever the text talks about a group or a set of stones ("your top group", "the three white stones", "the
-  shaded group"), put one stone of each such group in group_stones (a stone on the board before the move, or a
-  numbered move). Every board outlines the whole group with a red halo, so the reader can see which group you mean.
-  Leave group_stones empty only if the text talks about no group.
-- Never mention KataGo, the engine, an AI or a "territory map", and don't hedge with "expects", "prefers" or
-  "thinks". State the result as plain fact: "after L11, White gets the shaded points", "the better move is 1 at L7".
-- For every numbered move you mention, say what it is for, taken from best_line_purposes / punish_line_purposes
-  (e.g. "1 at L7 puts the three white stones in atari. White runs with 2 at M6, and 3 at O10 protects the cutting
-  point at O9"). Only mention numbered moves that matter to the story, and set best_len / punish_len to the last
-  one you mention. If a move's purposes are empty, don't mention it, and don't invent a purpose.
-- Every claim about what a move does must be in its purposes (or captures): only say a move puts stones in atari,
-  captures, cuts, connects or starts a ladder when its purposes say so, and name only the stones they name. A move
-  whose purposes are empty is simply the bigger or more urgent move: say that, and nothing about what it does.
-- Get the colours right: the board shows X for Black and O for White. Never call a stone Black's or White's, yours or
-  theirs, unless it is.
-- "After <your move>, <opponent> plays ..." and "(second board)" are only for punish_line, starting with its 1.
-  Number the two boards' moves in separate sentences.
-- Only say "shaded" when you set shade to true.
-- Say what the player's move did, what the better move does instead, and what went wrong. End with the habit to build
-  only if the facts support it: the habit and the lesson must be about this position (don't borrow one from the
-  examples), so never mention captures, cuts or ladders there unless a move in the facts does that.
+Example answer (for another position): {"text": "[1] [3] It looks safe, but it is slow. [5] [6] [9] So the corner
+was worth more.", "lesson": "Play the big point before small defence"}
 """
-
 
 _VOICE = Path(__file__).parent / "prompts" / "voice.md"
 if _VOICE.exists():   # the house voice guide; the rules above win
@@ -132,8 +96,30 @@ def stray_numbers(text: str) -> list[str]:
 
 _EXAMPLES = json.loads((Path(__file__).parent / "prompts" / "coach_examples.json").read_text())
 
+STORIES = {
+    "": "what the move played did, what the better move does instead, and what the move played allowed. If the "
+        "opponent's last move was a big mistake, that comes first (it is marked must use).",
+    "left_weak": "the player's own group was left weak. Which group was weak and why (its open cutting point), what "
+                 "the move played did, what the safe move (the better move) does, and how the attack on the second "
+                 "board goes. End with a short habit about keeping groups safe.",
+    "missed_attack": "the opponent's group was weak and the player missed the attack. Why their group was weak, what "
+                     "the attack (the better move) does, and what the move played let them do instead. End with a "
+                     "habit about attacking weak groups.",
+    "overcautious": "the player's group was already safe, so the extra move wasn't needed. Say so, and what the "
+                    "bigger move does. It is a small habit, not a terrible mistake.",
+    "answered": "the player answered a move that could wait. Their move didn't threaten anything big, the bigger "
+                "move was elsewhere, and answering let the opponent play first again (the second board). If they kept "
+                "answering for several moves, say so. End with a habit like asking 'do I have to answer?' first.",
+    "ignored": "the player played elsewhere while the opponent's move threatened something. What the threat was, and "
+               "how answering it (the better move) stops it.",
+    "gote": "the player's move needed no answer, so the opponent played first elsewhere, while the better move had to "
+            "be answered, so the player would have played first elsewhere next.",
+}
+
+
 STYLE_VERSION = hashlib.sha1(
-    (RULES + (Path(__file__).parent / "prompts" / "coach_examples.json").read_text()).encode()).hexdigest()[:8]
+    (RULES + json.dumps(STORIES) + (Path(__file__).parent / "prompts" / "coach_examples.json").read_text()
+     + (Path(__file__).parent / "note_facts.py").read_text()).encode()).hexdigest()[:8]
 
 
 def level_words(rank: str | None) -> str:
@@ -166,21 +152,51 @@ def facts_hash(f: dict[str, Any], rules: str = RULES) -> str:
     return hashlib.sha1(json.dumps(keep, sort_keys=True).encode()).hexdigest()[:12]
 
 
-def prompt_for(fact: dict[str, Any], examples: list[dict[str, Any]], feedback: str | None = None,
-               rules: str = RULES) -> str:
-    ex = "\n\n".join(f"Example ({e['lesson']}):\n{e['text']}" for e in examples[:4])
-    view = {k: v for k, v in fact.items() if k not in ("game_id",)}
-    p = (f"{rules.replace('{level}', level_words(fact.get('player_rank')))}\nExamples of the style the player liked (for other positions; don't reuse their facts):\n\n{ex}\n\n"
-         f"Board before the move (X = Black, O = White; the player is {'Black' if fact['you'] == 'B' else 'White'}):\n"
-         f"{fact['board']}\n\nFacts:\n{json.dumps(view, ensure_ascii=False)}\n\nReturn the JSON object only.")
+NOTE_FIELDS = ["lesson", "text", "best_len", "punish_len", "extra_marks", "shade", "group_stones"]
+
+def prompt_for(fact: dict[str, Any], feedback: str | None = None, rules: str = RULES) -> str:
+    """The prompt: the rules, the story for this kind of moment, and the numbered facts (note_facts.catalogue)."""
+    from .note_facts import catalogue, facts_text
+    story = STORIES.get(fact.get("moment_type") or "", STORIES[""])
+    p = (f"{rules.replace('{level}', level_words(fact.get('player_rank')))}\n"
+         f"The player is {'Black' if fact['you'] == 'B' else 'White'}.\nStory for this moment: {story}\n\n"
+         f"Facts:\n{facts_text(catalogue(fact))}\n\nReturn the JSON object only.")
     if feedback:
         p += f"\n\nYour previous answer failed these checks, fix them: {feedback}"
     return p
 
 
+def from_answer(answer: Any, fact: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
+    """The note a model's answer (a plan of fact numbers and a lesson) stands for, or the errors to send back."""
+    from .coach import coords_in
+    from .note_facts import assemble, catalogue
+    if not isinstance(answer, dict) or not isinstance(answer.get("text"), str) \
+            or not isinstance(answer.get("lesson"), str):
+        return None, ["answer with a JSON object with text and lesson, both text"]
+    lesson = answer["lesson"].strip()
+    if coords_in(lesson, fact["size"]):
+        return None, ["the lesson names points: write the habit in words only"]
+    if len(lesson.split()) > LESSON_MAX_WORDS or not lesson:
+        lesson = lesson_for(fact)   # the model put the explanation in the lesson: keep a habit that fits
+    return assemble(answer["text"], lesson, catalogue(fact), fact)
+
+
+def for_the_writer(err: str) -> str:
+    """A check's error in the words of the plan the model wrote: it doesn't set marks, groups or lengths."""
+    if err.startswith("the text talks about a group"):
+        return "your own words talk about a group: use the fact that names that group, or leave the group out"
+    if err.startswith("text is ") and "words" in err:
+        hint = "fewer" if int(re.search(r"\d+", err)[0]) > 90 else "more"
+        return err.replace("text is", "the note is", 1).replace(
+            "keep it 40 to 90", f"keep it 40 to 90 once the facts are in: use {hint} facts")
+    if err.startswith("coordinates not on any board"):
+        return "only the facts may name points: use them by number"
+    return err
+
+
 def validate(note: dict[str, Any], fact: dict[str, Any]) -> list[str]:
     errs = []
-    for k in SCHEMA["required"]:
+    for k in NOTE_FIELDS:
         if k not in note:
             errs.append(f"missing field {k}")
     if errs:
@@ -236,7 +252,6 @@ def write_notes(facts: list[dict[str, Any]], notes_path: Path, runner: Callable[
                 author: str, tries: int = 3, log=print, rules: str = RULES) -> list[dict[str, Any]]:
     old = json.loads(notes_path.read_text()) if notes_path.exists() else []
     by_key = {(n["game_id"], n["move_number"]): n for n in old}
-    examples = json.loads((Path(__file__).parent / "prompts" / "coach_examples.json").read_text())
     out = []
     try:
         for f in facts:
@@ -250,8 +265,9 @@ def write_notes(facts: list[dict[str, Any]], notes_path: Path, runner: Callable[
                 continue
             feedback, note, failed = None, None, []
             for _ in range(tries):
-                cand = repair(runner(prompt_for(f, examples, feedback, rules)), f)
-                errs = malformed(cand, f) or validate(cand, f)
+                cand, errs = from_answer(runner(prompt_for(f, feedback, rules)), f)
+                if cand is not None:
+                    errs = [for_the_writer(e) for e in malformed(cand, f) or validate(cand, f)]
                 if not errs:
                     note = cand
                     break
@@ -286,19 +302,6 @@ def write_notes(facts: list[dict[str, Any]], notes_path: Path, runner: Callable[
 LESSON_MAX_WORDS = 12
 
 
-def repair(note: Any, fact: dict[str, Any]) -> Any:
-    """Fix what a model often gets wrong in the shape alone, so the checks can judge what the note says: a lesson that
-    holds the whole explanation (moved to text when text is missing or short, then replaced by the moment's own
-    habit)."""
-    if not isinstance(note, dict) or not isinstance(note.get("lesson"), str):
-        return note
-    if len(note["lesson"].split()) <= LESSON_MAX_WORDS:
-        return note
-    out = dict(note)
-    if not isinstance(out.get("text"), str) or len(out["text"].split()) < 30:
-        out["text"] = out["lesson"]
-    out["lesson"] = lesson_for(fact)
-    return out
 POINT = re.compile(r"^[A-HJ-T](1[0-9]|[1-9])$")
 
 

@@ -119,21 +119,10 @@ def test_writer_falls_back_to_the_plain_note_and_retries_it_later(tmp_path):
     wrong = _note("1 at E4 captures D4. " + "word " * 40)
     notes = write_notes([f], tmp_path / "n.json", lambda p: wrong, "model", log=lambda *a: None)
     assert notes[0]["author"] == TEMPLATE_AUTHOR and "captures" not in notes[0]["text"]
-    good = _note("You played H2 in the lower right corner. The better move is 1 at E4: it puts D4 in atari. White "
-                 "runs with 2 at D3. After H2, White plays 1 at E4 (second board), which connects White's D4. Look "
-                 "at the stones near your last move first.", extra_marks=["D4"])
+    good = {"text": "[1] It was far from the fight. [2] [4] So the fight mattered more.",
+            "lesson": "Look at the fight first"}
     again = write_notes([f], tmp_path / "n.json", lambda p: good, "model", log=lambda *a: None)
     assert again[0]["author"] == "model"
-
-
-def test_long_lesson_is_repaired_not_rejected():
-    from goreport.coach_writer import lesson_for, repair
-
-    f = _fact()
-    text = "word " * 40
-    fixed = repair({"lesson": text, "text": "short"}, f)
-    assert fixed["text"] == text and fixed["lesson"] == lesson_for(f) == "Look for a move that puts stones in atari"
-    assert repair({"lesson": "Short habit", "text": "x"}, f) == {"lesson": "Short habit", "text": "x"}
 
 
 def test_field_names_and_copied_example_lessons_are_rejected():
