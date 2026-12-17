@@ -31,6 +31,10 @@ class FakeRef:
     def get(self, transaction=None):
         return FakeSnap(self)
 
+    def collection(self, name):
+        store, parent = self.store, self.id
+        return type("FakeCollection", (), {"document": lambda _, doc_id: FakeRef(store, f"{parent}/{name}/{doc_id}")})()
+
     def update(self, fields):
         self.updates.append(fields)
         doc = self.store[self.id]
@@ -133,3 +137,55 @@ def test_run_one_fails_an_approval_without_a_game_record(tmp_path, monkeypatch):
     job.run_one(ref)
 
     assert store["a1b2c3d4"]["status"] == "failed"
+
+
+def _run_store(tmp_path, monkeypatch):
+    monkeypatch.setenv("GOREPORT_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GOREPORT_LLM_MODEL", "qwen3:8b")
+    monkeypatch.setattr(job, "UPLOAD_EVERY_SECONDS", 0.01)
+    store = {
+        "a1b2c3d4": {"status": "running", "sgf": "(;GM[1]SZ[19];B[pd])", "latest_run": "r2",
+                     "runs": {"r1": {"status": "done", "cost_usd": 0.2}, "r2": {"status": "running"}}},
+        "a1b2c3d4/runs/r2": {"status": "running", "parts": {}},
+    }
+    return store, FakeRef(store, "a1b2c3d4")
+
+
+def test_run_one_writes_a_new_run_and_keeps_the_earlier_one(tmp_path, monkeypatch):
+    store, ref = _run_store(tmp_path, monkeypatch)
+
+    def fake_review(cfg, sgf_path, side, notes):
+        d = tmp_path / "review" / "g-b"
+        d.mkdir(parents=True)
+        (d / "overview.json").write_text(json.dumps({"part": "overview"}))
+        manifests = tmp_path / "runs" / "g-b"
+        manifests.mkdir(parents=True)
+        (manifests / "notes.json").write_text(json.dumps(
+            {"step": "notes", "produced_by": {"step": "notes", "code": "abc", "settings": {"llm": "qwen3:8b"}}}))
+        return ["g-b", "g-w"]
+
+    monkeypatch.setattr("goreport.cli.cmd_review", fake_review)
+    job.run_one(ref)
+
+    run = store["a1b2c3d4/runs/r2"]
+    assert run["status"] == "done" and json.loads(run["parts"]["B"]["overview"]) == {"part": "overview"}
+    assert run["made_by"]["writer"] == "qwen3:8b via Ollama"
+    assert run["made_by"]["steps"]["notes"]["code"] == "abc"
+    review = store["a1b2c3d4"]
+    assert review["status"] == "done" and "parts" not in review
+    assert review["runs"]["r2"]["status"] == "done" and review["runs"]["r2"]["writer"] == "qwen3:8b via Ollama"
+    assert review["runs"]["r2"]["cost_usd"] >= 0 and "made_by" not in review["runs"]["r2"]
+    assert review["runs"]["r1"] == {"status": "done", "cost_usd": 0.2}
+
+
+def test_a_run_records_its_summary_on_the_review_and_the_rest_on_its_own_document():
+    store = {"s": {}, "s/runs/r": {}}
+    run = job.Run(FakeRef(store, "s"), "r")
+    updates = run.outcome({"status": "failed", "error": "x", "run_seconds": 3})
+    assert [(ref.id, fields) for ref, fields in updates] == [
+        ("s/runs/r", {"status": "failed", "error": "x", "run_seconds": 3}),
+        ("s", {"runs.r.status": "failed", "status": "failed"}),
+    ]
+    # a review from before runs existed keeps everything on its own document
+    legacy = job.Run(FakeRef(store, "s"), None)
+    assert [(ref.id, f) for ref, f in legacy.outcome({"status": "done"})] == [("s", {"status": "done"})]

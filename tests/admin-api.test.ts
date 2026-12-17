@@ -106,6 +106,9 @@ function runningReview(startedMinutesAgo: number) {
     const now = Date.now();
     return {
         slug: "other",
+        run: "r1",
+        latest: true,
+        writer: null,
         status: "running",
         source_record_id: null,
         decided_at: new Date(now - 60 * 60 * 1000).toISOString(),
@@ -163,6 +166,32 @@ describe("POST /api/admin/reviews", () => {
         await approve();
 
         expect(mockReviewJob.startReviewJob).toHaveBeenCalledOnce();
+    });
+
+    it("starts a new run of a game reviewed before, and refuses while its last run is still waiting or running", async () => {
+        mockCookies.value = ownerCookieValue() ?? undefined;
+        const earlier = { ...runningReview(5), slug: "a1b2c3d4", status: "done", latest: true };
+        mockShareStore.findShareRow.mockResolvedValue(fullGame());
+        mockReviewStore.listReviewDecisions.mockResolvedValueOnce([earlier]);
+        expect((await approve()).status).toBe(200);
+        expect(mockReviewStore.saveReviewApproval).toHaveBeenCalledOnce();
+
+        mockReviewStore.listReviewDecisions.mockResolvedValueOnce([{ ...earlier, status: "approved" }]);
+        expect((await approve()).status).toBe(409);
+        // an older run that is waiting doesn't count, only the latest
+        mockReviewStore.listReviewDecisions.mockResolvedValueOnce([{ ...earlier, status: "approved", latest: false }]);
+        expect((await approve()).status).toBe(200);
+        expect(mockReviewStore.saveReviewApproval).toHaveBeenCalledTimes(2);
+    });
+
+    it("refuses when the store finds the review busy after all", async () => {
+        mockCookies.value = ownerCookieValue() ?? undefined;
+        mockShareStore.findShareRow.mockResolvedValueOnce(fullGame());
+        const busy = Object.assign(new Error("busy"), { name: "ReviewBusyError" });
+        mockReviewStore.saveReviewApproval.mockRejectedValueOnce(busy);
+
+        expect((await approve()).status).toBe(409);
+        expect(mockReviewJob.startReviewJob).not.toHaveBeenCalled();
     });
 
     it("refuses while reviews are paused", async () => {

@@ -33,6 +33,8 @@ function line(...points: string[]) {
 }
 
 const review: PublicReview = {
+    run: "r1",
+    runs: [],
     status: "done",
     startedAt: null,
     finishedAt: null,

@@ -17,7 +17,8 @@ import {
 import { exportSgf } from "../../../../lib/sgf";
 import { findShareRow } from "../../../../lib/shareStore";
 
-// Approves a review of a shared game and starts the review job, unless reviews are paused or the month's cap is reached.
+// Approves a review of a shared game, or a new run of one already reviewed ("Review again"), and starts the review
+// job, unless reviews are paused, the month's cap is reached or the game's review is already waiting or running.
 export async function POST(request: Request) {
     if (!isOwnerAccessConfigured()) {
         return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -51,6 +52,11 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: t("adminGameTooShort") }, { status: 400 });
         }
 
+        if (decisions.some((decision) => decision.slug === slug && decision.latest &&
+            (decision.status === "approved" || decision.status === "running"))) {
+            return NextResponse.json({ error: t("adminReviewBusy") }, { status: 409 });
+        }
+
         if (paused) {
             return NextResponse.json({ error: t("adminReviewsPausedError") }, { status: 409 });
         }
@@ -78,6 +84,9 @@ export async function POST(request: Request) {
 
         return NextResponse.json({ ok: true, jobStarted });
     } catch (error) {
+        if (error instanceof Error && error.name === "ReviewBusyError") {
+            return NextResponse.json({ error: t("adminReviewBusy") }, { status: 409 });
+        }
         return NextResponse.json(
             { error: error instanceof Error ? error.message : "Approval failed" },
             { status: 500 }

@@ -81,7 +81,10 @@ export default async function AdminPage() {
                         items={data.items}
                         approveBlocked={data.paused || !data.spend.canApprove}
                     />
-                    <RecentReviewsList reviews={data.recent} />
+                    <RecentReviewsList
+                        reviews={data.recent}
+                        approveBlocked={data.paused || !data.spend.canApprove}
+                    />
                 </>
             )}
         </SecondaryPageShell>

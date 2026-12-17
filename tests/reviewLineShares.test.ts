@@ -24,6 +24,8 @@ const parent: ShareRow = {
 };
 
 const review: PublicReview = {
+    run: "r1",
+    runs: [],
     status: "done",
     startedAt: null,
     finishedAt: "2026-12-15T01:00:00.000Z",

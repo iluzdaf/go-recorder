@@ -277,7 +277,9 @@ export default function ShareGoBoard({
         share.gameState.moves.length
     );
     const [boardReady, setBoardReady] = useState(false);
-    const { review, loaded: reviewLoaded } = useShareReview(share.slug);
+    // the review run shown: null for the latest
+    const [reviewRun, setReviewRun] = useState<string | null>(null);
+    const { review, loaded: reviewLoaded } = useShareReview(share.slug, reviewRun);
     const { variations: sharedVariations, reviewLines } = useSharedVariations(share.slug);
     const [reviewSide, setReviewSide] = useState<ReviewSide>("B");
     const [variationView, updateVariationView] = useVariationView(share.slug);
@@ -702,6 +704,7 @@ export default function ShareGoBoard({
                                     whitePlayerName={share.whitePlayerName}
                                     side={reviewSide}
                                     onSideChange={setReviewSide}
+                                    onRunChange={setReviewRun}
                                 />
                             )
                         }

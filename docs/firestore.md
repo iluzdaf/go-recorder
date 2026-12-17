@@ -10,11 +10,21 @@
 - Game shares also store `source_record_id` (the local game's random id, kept out of the share API's response) and `move_count`.
 - Shared variations store `parent_share_slug` and `base_move_count`; a game's variations are read with one equality query on `parent_share_slug` (single-field index).
 - The review's lines are shared variations too (`lib/reviewLineShares.ts`), with `made_by: "review"`, `review_run` (the review's `finished_at`), `review_side`, `review_move`, `line_kind` (`better` or `after`), `title`, `comments` (one per line move, `""` for none) and `replaced` (set when a later run's lines are saved). Their slug is a hash of the game, run, player, moment and line.
-- Reviews live in `reviews`, one document per share slug (`lib/reviewStore.ts`, `services/review/app/job.py`):
-  - `status`: `approved` (waiting for the job), `running`, `done` or `failed`.
-  - `sgf` (the game, saved at approval), `source_record_id`, `decided_at`, `started_at`, `finished_at`, `run_seconds`, `cost_usd` (run time × the job's hourly price), `error`.
-  - `parts.<B|W>.<overview|moments|groups|sente|summary>`: each review part as JSON text, written as the job goes.
-  - `lines_run`: the run whose lines are saved as shared variations of the game.
+- Reviews live in `reviews`, one document per share slug (`lib/reviewStore.ts`, `services/review/app/job.py`). Each
+  approval, the first or a "Review again", is a run of the review, and every run is kept:
+  - `reviews/<slug>`: `sgf` (the game, saved at approval), `source_record_id`, `decided_at` (the latest approval),
+    `latest_run`, `runs.<run>` (a summary of each run: `status`, `decided_at`, `started_at`, `finished_at`,
+    `cost_usd`, `writer`), `status` (the latest run's: the job looks for `approved` here), and `lines_run`: the run
+    whose lines are saved as shared variations of the game.
+  - `reviews/<slug>/runs/<run>`: that run's `status`, times, `run_seconds`, `cost_usd` (run time × the job's hourly
+    price), `error`, `writer`, `made_by` (the note writer and each pipeline step's code hash and settings) and
+    `parts.<B|W>.<overview|moments|groups|sente|summary>`: each review part as JSON text, written as the job goes.
+  - A run's id is its approval time (`20261217T080000000Z`), so ids sort by time.
+  - `status`: `approved` (waiting for the job), `running`, `done` or `failed`. A review whose latest run is waiting or
+    running can't be approved again.
+  - A review approved before runs existed has no `latest_run`: its one run (`legacy`) is the review document itself,
+    with the fields above on it. A "Review again" copies it to `runs/legacy` before starting the new run.
+  - The monthly spend adds up every run's cost, so a rerun no longer replaces the earlier run's cost.
 - `review_settings/main` holds the pause switch (`paused`).
 - Shares are immutable: `insertShare` uses `create`, which fails rather than overwrite an existing slug. The one change made later is `replaced` on a review line.
 - Only the server talks to Firestore (`app/api/shares`, the share page, its preview image). The browser never does, so no security rules open the database to clients.

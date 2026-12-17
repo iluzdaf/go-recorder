@@ -30,6 +30,9 @@ function share(overrides: Partial<ShareRow> & { slug: string }): ShareRow {
 
 function decision(overrides: Partial<ReviewDecision> & { slug: string }): ReviewDecision {
     return {
+        run: "r1",
+        latest: true,
+        writer: null,
         status: "approved",
         source_record_id: null,
         decided_at: "2026-12-15T01:00:00.000Z",
