@@ -54,7 +54,8 @@ test('a variation shared from a game shows as a branch of that game, linked back
 
     await page.locator('button[aria-label="Details"]').click()
     await page.getByRole('tab', { name: 'Variations' }).click()
-    await expect(page.getByText('From move 7')).toBeVisible()
+    // Details → Variations groups variations under a heading for their move (no longer a "From move N" row)
+    await expect(page.getByRole('heading', { level: 3, name: 'Move 7', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open', exact: true })).toHaveAttribute('href', `/shares/${childSlug}`)
 
     await page.getByRole('link', { name: 'Open', exact: true }).click()
